@@ -16,6 +16,7 @@ from app.domain.contacts.enums import WingpersonStatus
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest, Religion
 from app.domain.decisions.enums import DecisionType
 from app.domain.profiles.enums import Gender, UserRole
+from app.platform.base.rls_grants import authenticated_grants_sql
 from app.platform.comms.enums import MessageDirection, MessageState
 from app.platform.events.enums import EventType
 from app.platform.queue.enums import TaskStatus
@@ -306,29 +307,17 @@ def upgrade() -> None:
     op.create_index(op.f("ix_prompt_responses_deleted_at"), "prompt_responses", ["deleted_at"], unique=False)
     # ### end Alembic commands ###
 
-    # ── Authenticated-role table grants ──────────────────────────────────────
+    # ── Authenticated-role GRANTs (privilege floor for RLS) ──────────────────
     # The request/task transaction runs `SET LOCAL role = authenticated` as the
     # RLS floor (see app/utils/deps.py). Tables are owned by the migration role,
     # so `authenticated` needs explicit table privileges before RLS can filter
-    # rows. Mirrors what Supabase grants the `authenticated` role. Guarded so the
-    # migration still runs on a DB where the role hasn't been provisioned.
-    # Concrete per-table Pear RLS policies are authored in Phase 4 — this only
-    # establishes the privilege floor.
-    # TODO(Phase 4): centralize role provisioning + default privileges.
-    op.execute(
-        """
-        DO $$
-        BEGIN
-            IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN
-                GRANT USAGE ON SCHEMA public TO authenticated;
-                GRANT SELECT, INSERT, UPDATE, DELETE
-                    ON ALL TABLES IN SCHEMA public TO authenticated;
-                GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
-            END IF;
-        END
-        $$;
-        """
-    )
+    # rows. This centralized block (app/platform/base/rls_grants.py) is the full
+    # Supabase-equivalent set: schema USAGE, table CRUD, sequence USAGE/SELECT,
+    # function EXECUTE, `authenticator -> authenticated` membership, plus ALTER
+    # DEFAULT PRIVILEGES so objects created by later migrations (the auth tables
+    # and RLS functions) inherit the same grants. Guarded on role existence and
+    # idempotent, so it is safe to re-assert in the RLS migration too.
+    op.execute(authenticated_grants_sql())
 
 
 def downgrade() -> None:

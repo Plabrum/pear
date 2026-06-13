@@ -49,17 +49,18 @@ async def provide_transaction(db_session: AsyncSession, request: Request) -> Asy
     Pear has no organization concept — scope is relationship-based (dater <-> winger
     <-> match), so only `app.user_id` is set, sourced from the authenticated user's id.
 
-    TODO(Phase 4): Auth in this phase is a STUB — the user is derived from a decoded
-    (but NOT signature-verified) JWT `sub`, mirroring the current Hono authMiddleware.
-    Phase 4 replaces this with the self-hosted auth provider, verifies the token, and
-    wires the real `role = authenticated` / RLS GUC enforcement. Until then the
-    `SET LOCAL` calls below establish the contract the Phase-4 policies will read.
+    Phase 4: the principal on `request.scope["user"]` has been put there by the
+    ES256 auth middleware *after verifying the token's signature/exp/iss/aud*, so
+    `request.user.id` is a trusted uuid. We `SET LOCAL role = authenticated` (the
+    RLS floor) and `SET LOCAL app.user_id` to that verified id, which
+    `public.current_user_id()` reads. Unauthenticated requests set no `app.user_id`,
+    so RLS fails closed (policies that call `current_user_id()` deny).
     """
     async with db_session.begin():
         # RLS floor: downgrade the connection's role for the duration of the request.
         await db_session.execute(text("SET LOCAL role = authenticated"))
         if request.scope.get("user") is not None:
-            # `request.user.id` is a UUID string sourced from the decoded JWT `sub`.
+            # `request.user.id` is the verified-token `sub` (a UUID).
             user_id = str(request.user.id)
             await db_session.execute(text(f"SET LOCAL app.user_id = {_quote_literal(user_id)}"))
         yield db_session
