@@ -9,14 +9,13 @@ It is `is_available` only while the widget is in DRAFT (state gating), and its
   * `is_available` state gating (UI visibility + execution authorization)
   * inclusion in the discriminated `Action` union -> OpenAPI exposure
 
-The group is discovered by `discover_and_import(["actions.py", ...])` in
-`app.platform.actions.routes`. Remove with the rest of `_sample` (Phase 5).
+Lives under `tests/fixtures/` so the prod action discovery
+(`discover_and_import(["actions.py", ...], base_path="app/domain")`) never picks it
+up. The tests import it explicitly to register the group before asserting.
 """
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain._sample.models import SampleStatus, SampleWidget
-from app.domain._sample.state_machine import sample_machine
 from app.platform.actions.base import (
     BaseObjectAction,
     EmptyActionData,
@@ -25,6 +24,8 @@ from app.platform.actions.base import (
 from app.platform.actions.deps import ActionDeps
 from app.platform.actions.enums import ActionGroupType, ActionIcon
 from app.platform.actions.schemas import ActionExecutionResponse
+from tests.fixtures.sample_domain.models import SampleStatus, SampleWidget
+from tests.fixtures.sample_domain.state_machine import sample_machine
 
 sample_widget_actions = action_group_factory(
     ActionGroupType.SAMPLE_WIDGET_ACTIONS,

@@ -19,6 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from app.config import TestConfig
+from app.platform.base.models import BaseDBModel
+
+# Importing the sample model attaches its mapper to `BaseDBModel.metadata` so the
+# `sample_widgets` table can be created in the TEST DB only. It lives under
+# tests/fixtures/ (not app/domain/), so prod model discovery + Alembic
+# autogenerate never see it and it is absent from the prod initial migration.
+from tests.fixtures.sample_domain.models import SampleWidget  # noqa: F401
 
 _BACKEND_DIR = Path(__file__).parent.parent.parent
 
@@ -72,6 +79,34 @@ def setup_database(test_engine, test_config: TestConfig):
     )
     if result.returncode != 0:
         raise RuntimeError(f"Alembic migration failed:\n{result.stdout}\n{result.stderr}")
+
+    # ── Test-only `sample_widgets` table ─────────────────────────────────────
+    # The sample model lives outside app/, so Alembic never creates its table.
+    # Build it here (against the admin engine) for the actions/state-machine
+    # fixtures, mirroring the RLS + grants the prod migration applies to real
+    # tables. This keeps the prod initial migration free of any sample artifacts.
+    with admin_engine.begin() as conn:
+        BaseDBModel.metadata.create_all(
+            bind=conn,
+            tables=[BaseDBModel.metadata.tables[SampleWidget.__tablename__]],
+        )
+        conn.execute(text("ALTER TABLE public.sample_widgets ENABLE ROW LEVEL SECURITY"))
+        conn.execute(
+            text(
+                "CREATE POLICY user_scope_policy ON public.sample_widgets "
+                "AS PERMISSIVE FOR ALL USING ("
+                "  NULLIF(current_setting('app.is_system_mode', true), '')::boolean IS TRUE"
+                "  OR (NULLIF(current_setting('app.user_id', true), '') IS NOT NULL"
+                "      AND user_id = NULLIF(current_setting('app.user_id', true), '')::uuid))"
+            )
+        )
+        conn.execute(
+            text(
+                "DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname='authenticated') "
+                "THEN GRANT SELECT, INSERT, UPDATE, DELETE ON public.sample_widgets TO authenticated; "
+                "END IF; END $$;"
+            )
+        )
 
     yield
 

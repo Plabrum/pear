@@ -10,9 +10,9 @@ class ActionGroupType(StrEnum):
     """
 
     TEST_ACTIONS = auto()
-    # Throwaway — registered by app/domain/_sample/actions.py to prove the
-    # action registration + is_available gating + OpenAPI exposure path.
-    # Remove with the rest of `_sample` (Phase 5).
+    # Throwaway — registered by tests/fixtures/sample_domain/actions.py (TESTS ONLY)
+    # to prove the action registration + is_available gating + OpenAPI exposure
+    # path. Not discovered by prod (lives outside app/domain/). Drop in Phase 5.
     SAMPLE_WIDGET_ACTIONS = auto()
 
 

@@ -1,9 +1,12 @@
-"""Unit tests for the actions framework via the throwaway `_sample` action.
+"""Unit tests for the actions framework via the throwaway sample action.
 
 Proves: the sample `ActivateWidget` registers into the singleton ActionRegistry,
 `is_available` gates on widget state, `trigger` executes when available (driving
 the state machine DRAFT -> ACTIVE) and is blocked (PermissionDenied) when not.
 DB-free: `get_object` is mocked and a mock session backs the state machine.
+
+The sample model/action/state-machine live under `tests/fixtures/sample_domain/`
+(not `app/domain/`) so they never reach the prod model/action registries.
 """
 
 from unittest.mock import AsyncMock, MagicMock
@@ -12,8 +15,6 @@ from uuid import uuid4
 import pytest
 from litestar.exceptions import PermissionDeniedException
 
-from app.domain._sample.actions import ActivateWidget, sample_widget_actions
-from app.domain._sample.models import SampleStatus
 from app.platform.actions.base import EmptyActionData
 from app.platform.actions.deps import ActionDeps
 from app.platform.actions.enums import ActionGroupType
@@ -22,6 +23,8 @@ from app.platform.actions.schemas import build_action_union
 from app.platform.auth.models import StubUser
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
+from tests.fixtures.sample_domain.actions import ActivateWidget, sample_widget_actions
+from tests.fixtures.sample_domain.models import SampleStatus
 
 
 class FakeWidget:

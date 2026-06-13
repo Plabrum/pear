@@ -1,8 +1,11 @@
 """Unit tests for the state machine framework (Pear roles, UUID ids).
 
-Uses the throwaway `_sample` machine: DRAFT --(dater)--> ACTIVE, with ACTIVE
+Uses the throwaway sample machine: DRAFT --(dater)--> ACTIVE, with ACTIVE
 terminal (so ACTIVE->DRAFT and any ACTIVE outbound edge is illegal). Pure unit
 tests — the session is mocked, so no DB is required.
+
+The sample machine lives under `tests/fixtures/sample_domain/` (not `app/domain/`)
+so it never reaches the prod model/state-machine registries.
 """
 
 from typing import cast
@@ -11,12 +14,12 @@ from uuid import uuid4
 
 import pytest
 
-from app.domain._sample.models import SampleStatus
-from app.domain._sample.state_machine import sample_machine
 from app.platform.state_machine.exceptions import InvalidTransitionError
 from app.platform.state_machine.machine import STATE_MACHINE_REGISTRY, StateMachineService
 from app.platform.state_machine.models import StateTransitionLog
 from app.platform.state_machine.roles import Actor, Role
+from tests.fixtures.sample_domain.models import SampleStatus
+from tests.fixtures.sample_domain.state_machine import sample_machine
 
 
 class FakeWidget:
