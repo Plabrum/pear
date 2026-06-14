@@ -120,6 +120,18 @@ class Config:
     def IS_DEV(self) -> bool:
         return self.ENV == "development"
 
+    # ─── Database roles (sloopquest non-superuser model) ───────────────────────
+    # Two distinct roles, two distinct URLs:
+    #   * the APP role (`DB_APP_USER`, default `pear_app`) is a NON-superuser,
+    #     NON-owner LOGIN role the runtime (API requests, worker tasks, websockets)
+    #     connects as. Being a non-owner, it is natively subject to FORCE RLS — RLS
+    #     is the real authorization floor. `ASYNC_DATABASE_URL` uses it.
+    #   * the ADMIN/owner role (`DB_USER`, default `postgres`) owns the schema and
+    #     runs Alembic migrations (including creating `pear_app` + its grants).
+    #     `ADMIN_DB_URL` uses it.
+    DB_APP_USER: str = os.getenv("DB_APP_USER", "pear_app")
+    DB_APP_PASSWORD: str = os.getenv("DB_APP_PASSWORD", "pear_app")
+
     def _build_db_url(
         self,
         driver: str = "",
@@ -136,12 +148,14 @@ class Config:
 
     @property
     def ASYNC_DATABASE_URL(self) -> str:
+        """App-runtime URL — connects as the NON-superuser `pear_app` role."""
         if url := os.getenv("ASYNC_DATABASE_URL"):
             return url
-        return self._build_db_url(driver="+psycopg")
+        return self._build_db_url(driver="+psycopg", user=self.DB_APP_USER, password=self.DB_APP_PASSWORD)
 
     @property
     def ADMIN_DB_URL(self) -> str:
+        """Migration/owner URL — connects as the admin role (`DB_USER`)."""
         if url := os.getenv("ADMIN_DB_URL"):
             return url
         return self._build_db_url()
@@ -167,12 +181,15 @@ class TestConfig(Config):
 
     @property
     def ASYNC_DATABASE_URL(self) -> str:
+        # App-runtime URL: the NON-superuser `pear_app` role on the test DB (5435),
+        # so the RLS suite is enforced for real (no superuser bypass).
         if url := os.getenv("TEST_ASYNC_DATABASE_URL") or os.getenv("ASYNC_DATABASE_URL"):
             return url
-        return self._build_db_url(driver="+psycopg", port="5435")
+        return self._build_db_url(driver="+psycopg", user=self.DB_APP_USER, password=self.DB_APP_PASSWORD, port="5435")
 
     @property
     def ADMIN_DB_URL(self) -> str:
+        # Migration/owner URL: the admin (`postgres`) role on the test DB (5435).
         if url := os.getenv("TEST_ADMIN_DB_URL") or os.getenv("ADMIN_DB_URL"):
             return url
         return self._build_db_url(port="5435")

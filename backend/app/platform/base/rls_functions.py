@@ -15,7 +15,8 @@ machinery:
 Contract notes
 --------------
 * The GUC is `app.user_id` (a UUID string), set by `provide_transaction` /
-  `rls_transaction` (`app/utils/deps.py`) under `role = authenticated`. This mirrors
+  `rls_transaction` (`app/utils/deps.py`) on the NON-superuser `pear_app`
+  connection (no `SET ROLE` — the role is `pear_app` natively). This mirrors
   Supabase's `auth.uid()` reading `request.jwt.claims`.
 * `current_user_id()` uses `current_setting('app.user_id', true)` (the `true`
   = "missing_ok", returns NULL instead of erroring) so that an unset GUC yields

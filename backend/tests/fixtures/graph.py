@@ -251,17 +251,18 @@ async def graph(db_session: AsyncSession) -> DomainGraph:
 # RLS actor switching
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# `db_session` connects as the migration owner (`postgres`, a superuser) and sets
-# `app.is_system_mode = true`, so the graph above seeds with RLS bypassed
-# (superusers bypass RLS even under FORCE ROW LEVEL SECURITY). To *assert* RLS we
-# must drop that bypass: `SET LOCAL role = authenticated` (the non-superuser RLS
-# floor the request transaction uses) and `SET LOCAL app.user_id = '<actor>'`,
-# exactly mirroring `app/utils/deps.py:provide_transaction`. `public.current_user_id()`
+# `db_session` connects as the NON-superuser `pear_app` role (the app's runtime
+# role) and sets `app.is_system_mode = true`, so the graph above seeds with RLS
+# bypassed via the *honored escape* (NOT a superuser connection — `pear_app` is
+# fully subject to FORCE RLS). To *assert* RLS we drop that escape
+# (`app.is_system_mode = false`) and set `app.user_id = '<actor>'`, exactly
+# mirroring `app/utils/deps.py:provide_transaction`. `public.current_user_id()`
 # then reads `app.user_id`, and every policy evaluates against that actor.
 #
-# Because the whole test lives in one savepoint-isolated transaction, the actor is
-# switched in place (`RESET ROLE` back to the owner first, so we can re-`SET role`)
-# and restored to system mode on exit so later fixture writes still work.
+# There is no `SET ROLE` anymore: the connection role *is* the non-superuser
+# `pear_app` role throughout. Because the whole test lives in one savepoint-isolated
+# transaction, the actor is switched in place and restored to system mode on exit
+# so later fixture writes still work.
 
 
 class _ActorScope:
@@ -269,30 +270,26 @@ class _ActorScope:
 
     def __init__(self, session: AsyncSession, actor: UUID | str | None) -> None:
         self._session = session
-        # `None` => leave `app.user_id` UNSET (fail-closed test): role is still
-        # downgraded to `authenticated`, but no actor is established. Validate any
-        # non-None actor as a real UUID before inlining (SET LOCAL rejects bind
-        # params), so this can never become an injection vector.
+        # `None` => leave `app.user_id` UNSET (fail-closed test): no actor is
+        # established. Validate any non-None actor as a real UUID before inlining
+        # (SET LOCAL rejects bind params), so this can never become an injection
+        # vector.
         self._actor = str(UUID(str(actor))) if actor is not None else None
 
     async def __aenter__(self) -> AsyncSession:
-        # Drop back to the owner role first so we have privilege to re-set role,
-        # then downgrade to the RLS floor and (optionally) establish the actor.
+        # Drop the system-mode escape, then (optionally) establish the actor.
         # `SET LOCAL` takes no bind parameters, so the validated UUID is inlined.
-        await self._session.execute(text("RESET ROLE"))
         await self._session.execute(text("SET LOCAL app.is_system_mode = false"))
         if self._actor is not None:
             await self._session.execute(text(f"SET LOCAL app.user_id = '{self._actor}'"))
         else:
             # Explicitly clear any actor left over from a previous scope.
             await self._session.execute(text("SET LOCAL app.user_id = ''"))
-        await self._session.execute(text("SET LOCAL role = authenticated"))
         return self._session
 
     async def __aexit__(self, *_exc: object) -> None:
-        # Restore the owner + system mode so the outer fixture transaction (and any
-        # follow-on seeding) is unaffected by this scope.
-        await self._session.execute(text("RESET ROLE"))
+        # Restore system mode so the outer fixture transaction (and any follow-on
+        # seeding) is unaffected by this scope.
         await self._session.execute(text("SET LOCAL app.user_id = ''"))
         await self._session.execute(text("SET LOCAL app.is_system_mode = true"))
 

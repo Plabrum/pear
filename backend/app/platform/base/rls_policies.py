@@ -43,10 +43,12 @@ which already imports `RLS_POLICY_REGISTRY` from `rls_mixins`) appends every
 `op.enable_rls(...)` (ENABLE + FORCE) calls. The Migration agent does NOT
 hand-write these — autogenerate diffs them from the registry.
 
-NOTE: every policy is granted `TO authenticated` (the request role set by
-`provide_transaction`). `FORCE ROW LEVEL SECURITY` matters because the
-`authenticated` role is NOT the table owner here, but RLS bypass for owners is
-exactly why `compare_rls` always pairs ENABLE with FORCE.
+NOTE: every policy is granted `TO pear_app` — the dedicated NON-superuser,
+NON-owner LOGIN role the app connects as for ALL runtime work (no per-request
+`SET ROLE` anymore; see `rls_grants.py` / `app/utils/deps.py`). `FORCE ROW LEVEL
+SECURITY` matters because, although `pear_app` is not the table owner (so RLS
+would apply anyway), `compare_rls` always pairs ENABLE with FORCE so an owner
+connection cannot accidentally bypass the policies.
 """
 
 from __future__ import annotations
@@ -95,7 +97,7 @@ _PROFILES = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (true)
         """,
     ),
@@ -105,7 +107,7 @@ _PROFILES = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (id = public.current_user_id()))
         """,
     ),
@@ -115,7 +117,7 @@ _PROFILES = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (id = public.current_user_id()))
         """,
     ),
@@ -131,7 +133,7 @@ _DATING_PROFILES = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (is_active = true OR user_id = public.current_user_id()))
         """,
     ),
@@ -141,7 +143,7 @@ _DATING_PROFILES = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))
         """,
     ),
@@ -151,7 +153,7 @@ _DATING_PROFILES = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (user_id = public.current_user_id()))
         """,
     ),
@@ -161,7 +163,7 @@ _DATING_PROFILES = [
         """
         AS PERMISSIVE
         FOR DELETE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (user_id = public.current_user_id()))
         """,
     ),
@@ -179,7 +181,7 @@ _PROFILE_PHOTOS = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -199,7 +201,7 @@ _PROFILE_PHOTOS = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -221,7 +223,7 @@ _PROFILE_PHOTOS = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -237,7 +239,7 @@ _PROFILE_PHOTOS = [
         """
         AS PERMISSIVE
         FOR DELETE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -260,7 +262,7 @@ _PROMPT_TEMPLATES = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (true)
         """,
     ),
@@ -276,7 +278,7 @@ _PROFILE_PROMPTS = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -292,7 +294,7 @@ _PROFILE_PROMPTS = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -308,7 +310,7 @@ _PROFILE_PROMPTS = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -324,7 +326,7 @@ _PROFILE_PROMPTS = [
         """
         AS PERMISSIVE
         FOR DELETE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.dating_profiles dp
@@ -347,7 +349,7 @@ _PROMPT_RESPONSES = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           user_id = public.current_user_id()
           OR EXISTS (
@@ -366,7 +368,7 @@ _PROMPT_RESPONSES = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))
         """,
     ),
@@ -376,7 +378,7 @@ _PROMPT_RESPONSES = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1
@@ -401,7 +403,7 @@ _CONTACTS = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (user_id = public.current_user_id() OR winger_id = public.current_user_id()))
         """,
     ),
@@ -411,7 +413,7 @@ _CONTACTS = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))
         """,
     ),
@@ -421,7 +423,7 @@ _CONTACTS = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (user_id = public.current_user_id() OR winger_id = public.current_user_id()))
         """,
     ),
@@ -431,7 +433,7 @@ _CONTACTS = [
         """
         AS PERMISSIVE
         FOR DELETE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (user_id = public.current_user_id()))
         """,
     ),
@@ -449,7 +451,7 @@ _DECISIONS = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           actor_id = public.current_user_id()
           OR recipient_id = public.current_user_id()
@@ -463,7 +465,7 @@ _DECISIONS = [
         f"""
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (
           actor_id = public.current_user_id()
           OR (
@@ -484,7 +486,7 @@ _DECISIONS = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (actor_id = public.current_user_id()))
         """,
     ),
@@ -492,7 +494,15 @@ _DECISIONS = [
 
 
 # ── matches ──────────────────────────────────────────────────────────────────
-# 20260228000000_schema.sql: participant-only select. (Inserts are server-side.)
+# 20260228000000_schema.sql: participant-only select.
+#
+# Inserts are server-side: in Supabase a `SECURITY DEFINER` trigger
+# (`create_match_if_mutual`) created the match row, bypassing RLS — so there was
+# no INSERT policy. Under the sloopquest model that "definer bypass" maps to the
+# honored system-mode escape: match creation runs as a SYSTEM operation (the
+# worker/queue path sets `app.is_system_mode = true`). The INSERT policy therefore
+# permits *only* system mode — an ordinary user (escape off) can never forge a
+# match row. There is intentionally no user branch.
 _MATCHES = [
     _policy(
         "matches",
@@ -500,8 +510,20 @@ _MATCHES = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
-        USING (public.is_system_mode() OR (user_a_id = public.current_user_id() OR user_b_id = public.current_user_id()))
+        TO pear_app
+        USING (public.is_system_mode() OR (
+          user_a_id = public.current_user_id() OR user_b_id = public.current_user_id()
+        ))
+        """,
+    ),
+    _policy(
+        "matches",
+        "matches_insert",
+        """
+        AS PERMISSIVE
+        FOR INSERT
+        TO pear_app
+        WITH CHECK (public.is_system_mode())
         """,
     ),
 ]
@@ -517,7 +539,7 @@ _MESSAGES = [
         """
         AS PERMISSIVE
         FOR SELECT
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (
           EXISTS (
             SELECT 1 FROM public.matches m
@@ -533,7 +555,7 @@ _MESSAGES = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (
           sender_id = public.current_user_id()
           AND EXISTS (
@@ -550,7 +572,7 @@ _MESSAGES = [
         """
         AS PERMISSIVE
         FOR UPDATE
-        TO authenticated
+        TO pear_app
         USING (public.is_system_mode() OR (sender_id = public.current_user_id()))
         """,
     ),
@@ -566,7 +588,7 @@ _PROFILE_REPORTS = [
         """
         AS PERMISSIVE
         FOR INSERT
-        TO authenticated
+        TO pear_app
         WITH CHECK (public.is_system_mode() OR (reporter_id = public.current_user_id()))
         """,
     ),

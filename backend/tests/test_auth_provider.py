@@ -152,33 +152,26 @@ async def auth_app(
 
     monkeypatch.setattr("app.platform.comms.service.emails.dispatch_task", _fake_dispatch)
 
-    # Request-scoped transaction on the savepoint session.
+    # Request-scoped transaction on the savepoint session — mirrors the production
+    # `provide_transaction` (app/utils/deps.py) under the sloopquest role model:
+    # the connection is the NON-superuser `pear_app` role (no `SET ROLE` anymore),
+    # and for an authenticated request we set `app.user_id` + pin the escape OFF.
     #
-    # NOTE — system-mode-as-owner: the production `provide_transaction`
-    # (app/utils/deps.py) ALWAYS runs `SET LOCAL role = authenticated`, which
-    # downgrades from the superuser owner *before* AuthService's system-mode
-    # bootstrap can INSERT into the RLS-FORCED `profiles` table. Because the
-    # concrete Pear policies (profiles_insert: WITH CHECK id = current_user_id())
-    # carry NO `app.is_system_mode` bypass, that insert is denied — the
-    # unauthenticated login routes cannot create a profile. This mirrors the
-    # documented seeding contract in tests/test_rls.py: "system-mode inserts run
-    # as the migration owner (postgres, a superuser) under app.is_system_mode".
-    # So this test provider sets `app.user_id` for authenticated requests but does
-    # NOT downgrade the role, letting the bootstrap run as the owner (the
-    # superuser bypasses RLS). See the suite docstring + the agent report for the
-    # production fix required in provide_transaction / the RLS policies.
+    # Unauthenticated login routes (otp/check, apple, magic-link) set no
+    # `app.user_id`; their first-login `profiles` INSERT succeeds because
+    # `AuthService.find_or_create_identity` turns on the honored
+    # `app.is_system_mode` escape itself — a genuine bypass, NOT a superuser
+    # connection. That is the bug fix this suite exercises end-to-end.
     async def _test_transaction(request: Request) -> AsyncGenerator[AsyncSession]:
-        # Mirror tests/fixtures/graph.py:_ActorScope — switch the RLS actor in place
-        # on the shared savepoint session, then RESTORE owner + system mode on exit
-        # so the next request/assertion is unaffected. `SET LOCAL` is
-        # transaction-scoped (it survives savepoints), so explicit restore (not
-        # savepoint rollback) is what keeps requests isolated here.
+        # Switch the RLS actor in place on the shared savepoint session, then RESTORE
+        # system mode on exit so the next request/assertion (and fixture seeding) is
+        # unaffected. `SET LOCAL` is transaction-scoped (it survives savepoints), so
+        # explicit restore (not savepoint rollback) is what keeps requests isolated.
         async with db_session.begin_nested():
             principal = request.scope.get("user")
+            await db_session.execute(text("SET LOCAL app.is_system_mode = false"))
             if principal is not None:
                 # Authenticated request (/me, /logout): scope to the verified user.
-                # Stay as the owner role (no `authenticated` downgrade) so any
-                # system-mode bookkeeping the handler does still bypasses RLS.
                 await db_session.execute(text(f"SET LOCAL app.user_id = '{principal.id}'"))
             try:
                 yield db_session

@@ -12,7 +12,7 @@ from alembic_utils.pg_function import PGFunction
 from alembic_utils.pg_policy import PGPolicy
 
 from alembic import op
-from app.platform.base.rls_grants import authenticated_grants_sql
+from app.platform.base.rls_grants import app_grants_sql
 
 # revision identifiers, used by Alembic.
 revision: str = "4a5166053ba0"
@@ -30,11 +30,18 @@ def upgrade() -> None:
     )
     op.create_entity(public_current_user_id)
 
+    public_is_system_mode = PGFunction(
+        schema="public",
+        signature="is_system_mode()",
+        definition="returns boolean\n        language sql\n        stable\n        as $$\n          select coalesce(nullif(current_setting('app.is_system_mode', true), '')::boolean, false)\n        $$",
+    )
+    op.create_entity(public_is_system_mode)
+
     public_profiles_profiles_select = PGPolicy(
         schema="public",
         signature="profiles_select",
         on_entity="public.profiles",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (true)",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (true)",
     )
     op.create_entity(public_profiles_profiles_select)
 
@@ -42,7 +49,7 @@ def upgrade() -> None:
         schema="public",
         signature="prompt_templates_select",
         on_entity="public.prompt_templates",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (true)",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (true)",
     )
     op.create_entity(public_prompt_templates_prompt_templates_select)
 
@@ -57,7 +64,7 @@ def upgrade() -> None:
         schema="public",
         signature="profiles_insert",
         on_entity="public.profiles",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (id = public.current_user_id()))",
     )
     op.create_entity(public_profiles_profiles_insert)
 
@@ -65,7 +72,7 @@ def upgrade() -> None:
         schema="public",
         signature="profiles_update",
         on_entity="public.profiles",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (id = public.current_user_id()))",
     )
     op.create_entity(public_profiles_profiles_update)
 
@@ -73,7 +80,7 @@ def upgrade() -> None:
         schema="public",
         signature="dating_profiles_select",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (is_active = true OR user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (is_active = true OR user_id = public.current_user_id()))",
     )
     op.create_entity(public_dating_profiles_dating_profiles_select)
 
@@ -81,7 +88,7 @@ def upgrade() -> None:
         schema="public",
         signature="dating_profiles_insert",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.create_entity(public_dating_profiles_dating_profiles_insert)
 
@@ -89,7 +96,7 @@ def upgrade() -> None:
         schema="public",
         signature="dating_profiles_update",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.create_entity(public_dating_profiles_dating_profiles_update)
 
@@ -97,7 +104,7 @@ def upgrade() -> None:
         schema="public",
         signature="dating_profiles_delete",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.create_entity(public_dating_profiles_dating_profiles_delete)
 
@@ -105,7 +112,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_photos_select",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR profile_photos.suggester_id = public.current_user_id()\n                OR (dp.is_active = true AND profile_photos.approved_at IS NOT NULL)\n              )\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR profile_photos.suggester_id = public.current_user_id()\n                OR (dp.is_active = true AND profile_photos.approved_at IS NOT NULL)\n              )\n          )\n        ))",
     )
     op.create_entity(public_profile_photos_profile_photos_select)
 
@@ -113,7 +120,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_photos_insert",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR (\n                  profile_photos.suggester_id = public.current_user_id()\n                  AND public.is_active_wingperson(dp.user_id)\n                )\n              )\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR (\n                  profile_photos.suggester_id = public.current_user_id()\n                  AND public.is_active_wingperson(dp.user_id)\n                )\n              )\n          )\n        ))",
     )
     op.create_entity(public_profile_photos_profile_photos_insert)
 
@@ -121,7 +128,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_photos_update",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.create_entity(public_profile_photos_profile_photos_update)
 
@@ -129,7 +136,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_photos_delete",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n          OR profile_photos.suggester_id = public.current_user_id()\n        )",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n          OR profile_photos.suggester_id = public.current_user_id()\n        ))",
     )
     op.create_entity(public_profile_photos_profile_photos_delete)
 
@@ -137,7 +144,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_prompts_select",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND (dp.is_active = true OR dp.user_id = public.current_user_id())\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND (dp.is_active = true OR dp.user_id = public.current_user_id())\n          )\n        ))",
     )
     op.create_entity(public_profile_prompts_profile_prompts_select)
 
@@ -145,7 +152,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_prompts_insert",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.create_entity(public_profile_prompts_profile_prompts_insert)
 
@@ -153,7 +160,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_prompts_update",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.create_entity(public_profile_prompts_profile_prompts_update)
 
@@ -161,7 +168,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_prompts_delete",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.create_entity(public_profile_prompts_profile_prompts_delete)
 
@@ -169,7 +176,7 @@ def upgrade() -> None:
         schema="public",
         signature="prompt_responses_select",
         on_entity="public.prompt_responses",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          user_id = public.current_user_id()\n          OR EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          user_id = public.current_user_id()\n          OR EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.create_entity(public_prompt_responses_prompt_responses_select)
 
@@ -177,7 +184,7 @@ def upgrade() -> None:
         schema="public",
         signature="prompt_responses_insert",
         on_entity="public.prompt_responses",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.create_entity(public_prompt_responses_prompt_responses_insert)
 
@@ -185,7 +192,7 @@ def upgrade() -> None:
         schema="public",
         signature="prompt_responses_update",
         on_entity="public.prompt_responses",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.create_entity(public_prompt_responses_prompt_responses_update)
 
@@ -193,7 +200,7 @@ def upgrade() -> None:
         schema="public",
         signature="contacts_select",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (user_id = public.current_user_id() OR winger_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id() OR winger_id = public.current_user_id()))",
     )
     op.create_entity(public_contacts_contacts_select)
 
@@ -201,7 +208,7 @@ def upgrade() -> None:
         schema="public",
         signature="contacts_insert",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.create_entity(public_contacts_contacts_insert)
 
@@ -209,7 +216,7 @@ def upgrade() -> None:
         schema="public",
         signature="contacts_update",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (user_id = public.current_user_id() OR winger_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id() OR winger_id = public.current_user_id()))",
     )
     op.create_entity(public_contacts_contacts_update)
 
@@ -217,7 +224,7 @@ def upgrade() -> None:
         schema="public",
         signature="contacts_delete",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.create_entity(public_contacts_contacts_delete)
 
@@ -225,7 +232,7 @@ def upgrade() -> None:
         schema="public",
         signature="decisions_select",
         on_entity="public.decisions",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          actor_id = public.current_user_id()\n          OR recipient_id = public.current_user_id()\n          OR suggested_by = public.current_user_id()\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          actor_id = public.current_user_id()\n          OR recipient_id = public.current_user_id()\n          OR suggested_by = public.current_user_id()\n        ))",
     )
     op.create_entity(public_decisions_decisions_select)
 
@@ -233,7 +240,7 @@ def upgrade() -> None:
         schema="public",
         signature="decisions_insert",
         on_entity="public.decisions",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          actor_id = public.current_user_id()\n          OR (\n            suggested_by = public.current_user_id()\n            AND EXISTS (\n              SELECT 1 FROM public.contacts c\n              WHERE c.user_id = decisions.actor_id\n                AND c.winger_id = public.current_user_id()\n                AND c.wingperson_status = 'ACTIVE'\n            )\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          actor_id = public.current_user_id()\n          OR (\n            suggested_by = public.current_user_id()\n            AND EXISTS (\n              SELECT 1 FROM public.contacts c\n              WHERE c.user_id = decisions.actor_id\n                AND c.winger_id = public.current_user_id()\n                AND c.wingperson_status = 'ACTIVE'\n            )\n          )\n        ))",
     )
     op.create_entity(public_decisions_decisions_insert)
 
@@ -241,7 +248,7 @@ def upgrade() -> None:
         schema="public",
         signature="decisions_update",
         on_entity="public.decisions",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (actor_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (actor_id = public.current_user_id()))",
     )
     op.create_entity(public_decisions_decisions_update)
 
@@ -249,15 +256,23 @@ def upgrade() -> None:
         schema="public",
         signature="matches_select",
         on_entity="public.matches",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (user_a_id = public.current_user_id() OR user_b_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          user_a_id = public.current_user_id() OR user_b_id = public.current_user_id()\n        ))",
     )
     op.create_entity(public_matches_matches_select)
+
+    public_matches_matches_insert = PGPolicy(
+        schema="public",
+        signature="matches_insert",
+        on_entity="public.matches",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode())",
+    )
+    op.create_entity(public_matches_matches_insert)
 
     public_messages_messages_select = PGPolicy(
         schema="public",
         signature="messages_select",
         on_entity="public.messages",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        ))",
     )
     op.create_entity(public_messages_messages_select)
 
@@ -265,7 +280,7 @@ def upgrade() -> None:
         schema="public",
         signature="messages_insert",
         on_entity="public.messages",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          sender_id = public.current_user_id()\n          AND EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          sender_id = public.current_user_id()\n          AND EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        ))",
     )
     op.create_entity(public_messages_messages_insert)
 
@@ -273,7 +288,7 @@ def upgrade() -> None:
         schema="public",
         signature="messages_update",
         on_entity="public.messages",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (sender_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (sender_id = public.current_user_id()))",
     )
     op.create_entity(public_messages_messages_update)
 
@@ -281,7 +296,7 @@ def upgrade() -> None:
         schema="public",
         signature="profile_reports_insert",
         on_entity="public.profile_reports",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (reporter_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (reporter_id = public.current_user_id()))",
     )
     op.create_entity(public_profile_reports_profile_reports_insert)
 
@@ -298,13 +313,15 @@ def upgrade() -> None:
     op.enable_rls("public", "prompt_templates")
     # ### end Alembic commands ###
 
-    # ── Authenticated-role GRANTs (privilege floor for RLS) ──────────────────
+    # ── pear_app GRANTs (privilege floor for RLS) ────────────────────────────
     # Re-assert the centralized grant block now that ALL objects exist: the auth
-    # tables (migration e215e819cb18), every domain table, and the two RLS
+    # tables (migration e215e819cb18), every domain table, and the three RLS
     # helper functions created above. GRANTs are idempotent, and EXECUTE on the
-    # functions is required so the `authenticated` role can call current_user_id()
-    # / is_active_wingperson() from inside the policies. Guarded on role existence.
-    op.execute(authenticated_grants_sql())
+    # functions is required so `pear_app` can call current_user_id() /
+    # is_system_mode() / is_active_wingperson() from inside the policies. Guarded
+    # on role existence. The `pear_app` role itself is created in the initial
+    # migration's bootstrap block.
+    op.execute(app_grants_sql())
 
 
 def downgrade() -> None:
@@ -324,7 +341,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_reports_insert",
         on_entity="public.profile_reports",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (reporter_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (reporter_id = public.current_user_id()))",
     )
     op.drop_entity(public_profile_reports_profile_reports_insert)
 
@@ -332,7 +349,7 @@ def downgrade() -> None:
         schema="public",
         signature="messages_update",
         on_entity="public.messages",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (sender_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (sender_id = public.current_user_id()))",
     )
     op.drop_entity(public_messages_messages_update)
 
@@ -340,7 +357,7 @@ def downgrade() -> None:
         schema="public",
         signature="messages_insert",
         on_entity="public.messages",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          sender_id = public.current_user_id()\n          AND EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          sender_id = public.current_user_id()\n          AND EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        ))",
     )
     op.drop_entity(public_messages_messages_insert)
 
@@ -348,15 +365,23 @@ def downgrade() -> None:
         schema="public",
         signature="messages_select",
         on_entity="public.messages",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.matches m\n            WHERE m.id = messages.match_id\n              AND (m.user_a_id = public.current_user_id() OR m.user_b_id = public.current_user_id())\n          )\n        ))",
     )
     op.drop_entity(public_messages_messages_select)
+
+    public_matches_matches_insert = PGPolicy(
+        schema="public",
+        signature="matches_insert",
+        on_entity="public.matches",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode())",
+    )
+    op.drop_entity(public_matches_matches_insert)
 
     public_matches_matches_select = PGPolicy(
         schema="public",
         signature="matches_select",
         on_entity="public.matches",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (user_a_id = public.current_user_id() OR user_b_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          user_a_id = public.current_user_id() OR user_b_id = public.current_user_id()\n        ))",
     )
     op.drop_entity(public_matches_matches_select)
 
@@ -364,7 +389,7 @@ def downgrade() -> None:
         schema="public",
         signature="decisions_update",
         on_entity="public.decisions",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (actor_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (actor_id = public.current_user_id()))",
     )
     op.drop_entity(public_decisions_decisions_update)
 
@@ -372,7 +397,7 @@ def downgrade() -> None:
         schema="public",
         signature="decisions_insert",
         on_entity="public.decisions",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          actor_id = public.current_user_id()\n          OR (\n            suggested_by = public.current_user_id()\n            AND EXISTS (\n              SELECT 1 FROM public.contacts c\n              WHERE c.user_id = decisions.actor_id\n                AND c.winger_id = public.current_user_id()\n                AND c.wingperson_status = 'ACTIVE'\n            )\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          actor_id = public.current_user_id()\n          OR (\n            suggested_by = public.current_user_id()\n            AND EXISTS (\n              SELECT 1 FROM public.contacts c\n              WHERE c.user_id = decisions.actor_id\n                AND c.winger_id = public.current_user_id()\n                AND c.wingperson_status = 'ACTIVE'\n            )\n          )\n        ))",
     )
     op.drop_entity(public_decisions_decisions_insert)
 
@@ -380,7 +405,7 @@ def downgrade() -> None:
         schema="public",
         signature="decisions_select",
         on_entity="public.decisions",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          actor_id = public.current_user_id()\n          OR recipient_id = public.current_user_id()\n          OR suggested_by = public.current_user_id()\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          actor_id = public.current_user_id()\n          OR recipient_id = public.current_user_id()\n          OR suggested_by = public.current_user_id()\n        ))",
     )
     op.drop_entity(public_decisions_decisions_select)
 
@@ -388,7 +413,7 @@ def downgrade() -> None:
         schema="public",
         signature="contacts_delete",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.drop_entity(public_contacts_contacts_delete)
 
@@ -396,7 +421,7 @@ def downgrade() -> None:
         schema="public",
         signature="contacts_update",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (user_id = public.current_user_id() OR winger_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id() OR winger_id = public.current_user_id()))",
     )
     op.drop_entity(public_contacts_contacts_update)
 
@@ -404,7 +429,7 @@ def downgrade() -> None:
         schema="public",
         signature="contacts_insert",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.drop_entity(public_contacts_contacts_insert)
 
@@ -412,7 +437,7 @@ def downgrade() -> None:
         schema="public",
         signature="contacts_select",
         on_entity="public.contacts",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (user_id = public.current_user_id() OR winger_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id() OR winger_id = public.current_user_id()))",
     )
     op.drop_entity(public_contacts_contacts_select)
 
@@ -420,7 +445,7 @@ def downgrade() -> None:
         schema="public",
         signature="prompt_responses_update",
         on_entity="public.prompt_responses",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.drop_entity(public_prompt_responses_prompt_responses_update)
 
@@ -428,7 +453,7 @@ def downgrade() -> None:
         schema="public",
         signature="prompt_responses_insert",
         on_entity="public.prompt_responses",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.drop_entity(public_prompt_responses_prompt_responses_insert)
 
@@ -436,7 +461,7 @@ def downgrade() -> None:
         schema="public",
         signature="prompt_responses_select",
         on_entity="public.prompt_responses",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          user_id = public.current_user_id()\n          OR EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          user_id = public.current_user_id()\n          OR EXISTS (\n            SELECT 1\n            FROM public.profile_prompts pp\n            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id\n            WHERE pp.id = prompt_responses.profile_prompt_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.drop_entity(public_prompt_responses_prompt_responses_select)
 
@@ -444,7 +469,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_prompts_delete",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.drop_entity(public_profile_prompts_profile_prompts_delete)
 
@@ -452,7 +477,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_prompts_update",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.drop_entity(public_profile_prompts_profile_prompts_update)
 
@@ -460,7 +485,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_prompts_insert",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.drop_entity(public_profile_prompts_profile_prompts_insert)
 
@@ -468,7 +493,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_prompts_select",
         on_entity="public.profile_prompts",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND (dp.is_active = true OR dp.user_id = public.current_user_id())\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_prompts.dating_profile_id\n              AND (dp.is_active = true OR dp.user_id = public.current_user_id())\n          )\n        ))",
     )
     op.drop_entity(public_profile_prompts_profile_prompts_select)
 
@@ -476,7 +501,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_photos_delete",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n          OR profile_photos.suggester_id = public.current_user_id()\n        )",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n          OR profile_photos.suggester_id = public.current_user_id()\n        ))",
     )
     op.drop_entity(public_profile_photos_profile_photos_delete)
 
@@ -484,7 +509,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_photos_update",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND dp.user_id = public.current_user_id()\n          )\n        ))",
     )
     op.drop_entity(public_profile_photos_profile_photos_update)
 
@@ -492,7 +517,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_photos_insert",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR (\n                  profile_photos.suggester_id = public.current_user_id()\n                  AND public.is_active_wingperson(dp.user_id)\n                )\n              )\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR (\n                  profile_photos.suggester_id = public.current_user_id()\n                  AND public.is_active_wingperson(dp.user_id)\n                )\n              )\n          )\n        ))",
     )
     op.drop_entity(public_profile_photos_profile_photos_insert)
 
@@ -500,7 +525,7 @@ def downgrade() -> None:
         schema="public",
         signature="profile_photos_select",
         on_entity="public.profile_photos",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR profile_photos.suggester_id = public.current_user_id()\n                OR (dp.is_active = true AND profile_photos.approved_at IS NOT NULL)\n              )\n          )\n        )",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (\n          EXISTS (\n            SELECT 1 FROM public.dating_profiles dp\n            WHERE dp.id = profile_photos.dating_profile_id\n              AND (\n                dp.user_id = public.current_user_id()\n                OR profile_photos.suggester_id = public.current_user_id()\n                OR (dp.is_active = true AND profile_photos.approved_at IS NOT NULL)\n              )\n          )\n        ))",
     )
     op.drop_entity(public_profile_photos_profile_photos_select)
 
@@ -508,7 +533,7 @@ def downgrade() -> None:
         schema="public",
         signature="dating_profiles_delete",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR DELETE\n        TO authenticated\n        USING (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR DELETE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.drop_entity(public_dating_profiles_dating_profiles_delete)
 
@@ -516,7 +541,7 @@ def downgrade() -> None:
         schema="public",
         signature="dating_profiles_update",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.drop_entity(public_dating_profiles_dating_profiles_update)
 
@@ -524,7 +549,7 @@ def downgrade() -> None:
         schema="public",
         signature="dating_profiles_insert",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (user_id = public.current_user_id()))",
     )
     op.drop_entity(public_dating_profiles_dating_profiles_insert)
 
@@ -532,7 +557,7 @@ def downgrade() -> None:
         schema="public",
         signature="dating_profiles_select",
         on_entity="public.dating_profiles",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (is_active = true OR user_id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (public.is_system_mode() OR (is_active = true OR user_id = public.current_user_id()))",
     )
     op.drop_entity(public_dating_profiles_dating_profiles_select)
 
@@ -540,7 +565,7 @@ def downgrade() -> None:
         schema="public",
         signature="profiles_update",
         on_entity="public.profiles",
-        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO authenticated\n        USING (id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR UPDATE\n        TO pear_app\n        USING (public.is_system_mode() OR (id = public.current_user_id()))",
     )
     op.drop_entity(public_profiles_profiles_update)
 
@@ -548,7 +573,7 @@ def downgrade() -> None:
         schema="public",
         signature="profiles_insert",
         on_entity="public.profiles",
-        definition="AS PERMISSIVE\n        FOR INSERT\n        TO authenticated\n        WITH CHECK (id = public.current_user_id())",
+        definition="AS PERMISSIVE\n        FOR INSERT\n        TO pear_app\n        WITH CHECK (public.is_system_mode() OR (id = public.current_user_id()))",
     )
     op.drop_entity(public_profiles_profiles_insert)
 
@@ -563,7 +588,7 @@ def downgrade() -> None:
         schema="public",
         signature="prompt_templates_select",
         on_entity="public.prompt_templates",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (true)",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (true)",
     )
     op.drop_entity(public_prompt_templates_prompt_templates_select)
 
@@ -571,9 +596,16 @@ def downgrade() -> None:
         schema="public",
         signature="profiles_select",
         on_entity="public.profiles",
-        definition="AS PERMISSIVE\n        FOR SELECT\n        TO authenticated\n        USING (true)",
+        definition="AS PERMISSIVE\n        FOR SELECT\n        TO pear_app\n        USING (true)",
     )
     op.drop_entity(public_profiles_profiles_select)
+
+    public_is_system_mode = PGFunction(
+        schema="public",
+        signature="is_system_mode()",
+        definition="returns boolean\n        language sql\n        stable\n        as $$\n          select coalesce(nullif(current_setting('app.is_system_mode', true), '')::boolean, false)\n        $$",
+    )
+    op.drop_entity(public_is_system_mode)
 
     public_current_user_id = PGFunction(
         schema="public",

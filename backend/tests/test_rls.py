@@ -8,20 +8,23 @@ any application code.
 
 How it works
 ------------
-The `graph` fixture seeds a representative dater/winger/match slice as the
-migration owner (`postgres`, a superuser) under `app.is_system_mode = true`, so
-RLS is bypassed during seeding. Each test then re-enters the *same* savepoint
-transaction as a concrete actor via `acting_as(<uuid>)`, which mirrors
-`app/utils/deps.py:provide_transaction`::
+The `graph` fixture seeds a representative dater/winger/match slice on a session
+connected as the NON-superuser `pear_app` role under `app.is_system_mode = true`,
+so RLS is bypassed during seeding *via the honored system-mode escape* (NOT a
+superuser connection — `pear_app` is fully subject to FORCE RLS). Each test then
+re-enters the *same* savepoint transaction as a concrete actor via
+`acting_as(<uuid>)`, which mirrors `app/utils/deps.py:provide_transaction`::
 
-    SET LOCAL role = authenticated          -- the non-superuser RLS floor
+    SET LOCAL app.is_system_mode = false    -- drop the trusted-op escape
     SET LOCAL app.user_id = '<actor-uuid>'  -- read by public.current_user_id()
 
-so every policy evaluates against `<actor>`. Visibility / mutation are then
-asserted across the graph.
+so every policy evaluates against `<actor>`. There is no `SET ROLE`: the
+connection role *is* the non-superuser `pear_app` throughout. Visibility /
+mutation are then asserted across the graph.
 
-The contract under test is `app.user_id` (uuid) + role `authenticated`;
-`public.current_user_id()` reads the GUC. An UNSET `app.user_id` must fail closed.
+The contract under test is `app.user_id` (uuid) on the non-superuser `pear_app`
+role; `public.current_user_id()` reads the GUC. An UNSET `app.user_id` (with the
+escape off) must fail closed.
 
 Matrix coverage (docs/migration/04 §"RLS")
 ------------------------------------------
@@ -389,7 +392,7 @@ async def test_stranger_cannot_write_to_unrelated_profile(graph: DomainGraph, ac
 
 
 async def test_unset_actor_fails_closed_on_scoped_tables(graph: DomainGraph, acting_as: ActingAs) -> None:
-    """With role=authenticated but NO app.user_id, current_user_id() is NULL.
+    """As `pear_app` with the escape off but NO app.user_id, current_user_id() is NULL.
 
     Purely relationship-scoped policies (no public branch) compare against
     `current_user_id()`, which is NULL, so the predicate is never true -> zero rows.
