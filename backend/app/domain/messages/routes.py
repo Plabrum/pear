@@ -40,16 +40,16 @@ class MessagesController(Controller):
 
     path = ""
 
-    @get("/matches/{match_id:uuid}/messages", operation_id="listMessages")
+    @get("/matches/{matchId:uuid}/messages", operation_id="getApiMatchesMatchIdMessages")
     async def list_messages(
         self,
-        match_id: UUID,
+        matchId: UUID,
         user: User,
         transaction: AsyncSession,
         limit: int = 50,
         offset: int = 0,
     ) -> MessagesResponse:
-        allowed = await is_viewer_in_match(transaction, user.id, match_id)
+        allowed = await is_viewer_in_match(transaction, user.id, matchId)
         if not allowed:
             raise MatchNotFoundError()
 
@@ -57,10 +57,10 @@ class MessagesController(Controller):
         limit = max(1, min(limit, 200))
         offset = max(0, offset)
 
-        rows = await fetch_messages_for_match(transaction, match_id, limit, offset)
+        rows = await fetch_messages_for_match(transaction, matchId, limit, offset)
         return [row_to_message(r) for r in rows]
 
-    @get("/conversations", operation_id="listConversations")
+    @get("/conversations", operation_id="getApiConversations")
     async def list_conversations(self, user: User, transaction: AsyncSession) -> ConversationsResponse:
         rows = await fetch_conversations(transaction, user.id)
         return [row_to_conversation(r) for r in rows]

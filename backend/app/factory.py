@@ -25,7 +25,7 @@ from advanced_alchemy.extensions.litestar import (
     SQLAlchemyAsyncConfig,
     SQLAlchemyPlugin,
 )
-from litestar import Litestar, get
+from litestar import Litestar, Router, get
 from litestar.channels import ChannelsPlugin
 from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.config.cors import CORSConfig
@@ -169,10 +169,17 @@ def create_app(
     if plugins_overrides is None:
         on_startup.append(_setup_task_queues)
 
-    return Litestar(
+    # The mobile app's committed contract (the old Hono spec the Orval client was
+    # generated from) serves every data + action endpoint under a `/api` prefix
+    # (e.g. GET /api/profiles/me, POST /api/actions/...). Mounting the data and
+    # action routers under a single parent `Router(path="/api", ...)` reproduces
+    # those paths exactly so the regenerated read hooks match byte-for-byte.
+    #
+    # `/health` stays at the root (the platform probe), and `/auth/*` stays at the
+    # root (the Phase-4 auth client calls bare `/auth/*`), so neither is remounted.
+    api_router = Router(
+        path="/api",
         route_handlers=[
-            health,
-            auth_router,
             action_router,
             profiles_router,
             contacts_router,
@@ -187,6 +194,14 @@ def create_app(
             winger_activity_router,
             winger_tabs_router,
             reports_router,
+        ],
+    )
+
+    return Litestar(
+        route_handlers=[
+            health,
+            auth_router,
+            api_router,
         ],
         # The active config is shared via app state so the auth middleware / deps
         # verify with the SAME keypair that signed tokens. In prod every config is

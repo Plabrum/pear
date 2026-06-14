@@ -39,14 +39,14 @@ class MatchesController(Controller):
 
     path = "/matches"
 
-    @get("/", operation_id="listMatches")
+    @get("/", operation_id="getApiMatches")
     async def list_matches(self, user: User, transaction: AsyncSession) -> list[MatchSummary]:
         rows = await fetch_matches(transaction, user.id)
         return [row_to_match(r) for r in rows]
 
-    @get("/{match_id:uuid}/sheet", operation_id="getMatchSheet")
-    async def get_match_sheet(self, match_id: UUID, user: User, transaction: AsyncSession) -> MatchSheet:
-        other_user_id = await fetch_match_other_user_id(transaction, user.id, match_id)
+    @get("/{matchId:uuid}/sheet", operation_id="getApiMatchesMatchIdSheet")
+    async def get_match_sheet(self, matchId: UUID, user: User, transaction: AsyncSession) -> MatchSheet:
+        other_user_id = await fetch_match_other_user_id(transaction, user.id, matchId)
         if other_user_id is None:
             raise NotFoundException("Match not found")
 

@@ -54,16 +54,16 @@ class ProfilesController(Controller):
 
     path = "/profiles"
 
-    @get("/me", operation_id="getOwnProfile")
+    @get("/me", operation_id="getApiProfilesMe")
     async def get_own_profile(self, user: User, transaction: AsyncSession) -> Profile:
         row = await fetch_profile(transaction, user.id)
         if row is None:
             raise NotFoundException("Profile not found")
         return row_to_profile(row)
 
-    @get("/{user_id:uuid}", operation_id="getPublicProfile")
-    async def get_public_profile(self, user_id: UUID, user: User, transaction: AsyncSession) -> PublicProfile:
-        bundle = await fetch_public_profile(transaction, user_id)
+    @get("/{userId:uuid}", operation_id="getApiProfilesUserId")
+    async def get_public_profile(self, userId: UUID, user: User, transaction: AsyncSession) -> PublicProfile:
+        bundle = await fetch_public_profile(transaction, userId)
         if bundle is None:
             raise NotFoundException("Profile not found")
         profile, base, photos, prompts = bundle
@@ -75,7 +75,7 @@ class DatingProfilesController(Controller):
 
     path = "/dating-profiles"
 
-    @get("/me", operation_id="getOwnDatingProfile")
+    @get("/me", operation_id="getApiDatingProfilesMe")
     async def get_own_dating_profile(self, user: User, transaction: AsyncSession) -> OwnDatingProfileResponse:
         bundle = await fetch_own_dating_profile(transaction, user.id)
         if bundle is None:

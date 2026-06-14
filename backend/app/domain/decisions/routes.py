@@ -28,7 +28,7 @@ class DecisionsController(Controller):
 
     path = "/decisions"
 
-    @get("/pending-suggestions", operation_id="getPendingSuggestions")
+    @get("/pending-suggestions", operation_id="getApiDecisionsPendingSuggestions")
     async def get_pending_suggestions(self, user: User, transaction: AsyncSession) -> list[PendingSuggestion]:
         rows = await fetch_pending_suggestions(transaction, user.id)
         return [

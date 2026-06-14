@@ -57,12 +57,12 @@ class PhotosController(Controller):
 
     path = "/photos"
 
-    @get("/me", operation_id="listOwnPhotos")
+    @get("/me", operation_id="getApiPhotosMe")
     async def list_own_photos(self, user: User, transaction: AsyncSession) -> OwnPhotosResponse:
         rows = await fetch_own_photos(transaction, user.id)
         return [photo_to_dto(photo, name) for photo, name in rows]
 
-    @post("/upload-url", operation_id="photoUploadUrl")
+    @post("/upload-url", operation_id="postApiPhotosUploadUrl")
     async def photo_upload_url(
         self, data: PhotoUploadUrlData, user: User, transaction: AsyncSession
     ) -> PhotoUploadUrlResponse:

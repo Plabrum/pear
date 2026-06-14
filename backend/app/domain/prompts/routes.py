@@ -41,12 +41,12 @@ class PromptTemplatesController(Controller):
 
     path = "/prompt-templates"
 
-    @get("/", operation_id="listPromptTemplates")
+    @get("/", operation_id="getApiPromptTemplates")
     async def list_templates(self, user: User, transaction: AsyncSession) -> list[PromptTemplate]:
         rows = await fetch_prompt_templates(transaction)
         return [row_to_prompt_template(r) for r in rows]
 
-    @get("/onboarding", operation_id="listOnboardingPromptTemplates")
+    @get("/onboarding", operation_id="getApiPromptTemplatesOnboarding")
     async def onboarding_templates(self, user: User, transaction: AsyncSession) -> list[PromptTemplate]:
         rows = await fetch_onboarding_prompt_templates(transaction, ONBOARDING_PROMPT_COUNT)
         return [row_to_prompt_template(r) for r in rows]
@@ -57,7 +57,7 @@ class ProfilePromptsController(Controller):
 
     path = "/profile-prompts"
 
-    @get("/me", operation_id="getOwnProfilePrompts")
+    @get("/me", operation_id="getApiProfilePromptsMe")
     async def own_prompts(self, user: User, transaction: AsyncSession) -> list[ProfilePrompt]:
         bundles = await fetch_own_profile_prompts(transaction, user.id)
         return [row_to_profile_prompt(prompt, question, responses) for prompt, question, responses in bundles]

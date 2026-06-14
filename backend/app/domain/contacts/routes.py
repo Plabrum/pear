@@ -41,7 +41,7 @@ class WingpeopleController(Controller):
 
     path = "/wingpeople"
 
-    @get("/", operation_id="getWingpeople")
+    @get("/", operation_id="getApiWingpeople")
     async def get_wingpeople(self, user: User, transaction: AsyncSession) -> WingpeopleResponse:
         wingpeople = await fetch_active_wingpeople(transaction, user.id)
         invitations = await fetch_incoming_invitations(transaction, user.id)
