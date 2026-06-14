@@ -165,6 +165,15 @@ appear in a request handler / action / domain query. CI enforces this two ways:
 fail (ERROR) on any of those four entry points outside the allowed locations. Need a
 system-scoped write from a request? Enqueue a task — don't reach for the escape inline.
 
+**Raw SQL & DB sessions are infra-only.** Raw statement execution (`.execute(text(...))`,
+`.execute("...")`, `.exec_driver_sql(...)`) and DB engine/session creation
+(`create_async_engine`, `async_sessionmaker`, `sessionmaker`) live **only** in the
+reviewed infra/task layer (engine/session wiring in `app/config.py` · `app/factory.py` ·
+`app/utils/deps.py` · `app/platform/queue/**`; raw SQL additionally in
+`app/platform/base/rls_*.py` and any `tasks.py`). Domains use the injected `transaction`
+dependency and build queries with `select()`/`insert()`/`update()`. CI enforces this via
+`semgrep/no-raw-sql.yml` and `backend/scripts/check_conventions.py`.
+
 ---
 
 ## Routing & Auth Gate

@@ -186,11 +186,7 @@ def _ctx() -> dict[str, object]:
 
 async def _count_matches(db_session: AsyncSession, a, b) -> int:
     lo, hi = sorted([a, b], key=str)
-    rows = (
-        (await db_session.execute(select(Match).where(Match.user_a_id == lo, Match.user_b_id == hi)))
-        .scalars()
-        .all()
-    )
+    rows = (await db_session.execute(select(Match).where(Match.user_a_id == lo, Match.user_b_id == hi))).scalars().all()
     return len(rows)
 
 
@@ -231,9 +227,7 @@ async def test_form_match_is_idempotent(graph: DomainGraph, db_session: AsyncSes
 
 async def test_form_match_noop_when_not_mutual(graph: DomainGraph, db_session: AsyncSession) -> None:
     # Only one side approved -> no match is formed (the second like will re-enqueue).
-    db_session.add(
-        Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, decision=DecisionType.APPROVED)
-    )
+    db_session.add(Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, decision=DecisionType.APPROVED))
     await db_session.flush()
 
     await form_match(

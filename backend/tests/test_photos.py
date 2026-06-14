@@ -68,9 +68,7 @@ async def test_list_own_photos_ordered_with_suggester(graph: DomainGraph, db_ses
     rows = await fetch_own_photos(db_session, graph.dater_a.id)
     # The route resolves every photo's media_id in one batched pass under the
     # caller's own scope (ownership satisfies the media SELECT policy).
-    url_by_media = await MediaService(db_session, local_media()).resolve_urls(
-        [photo.media_id for photo, _ in rows]
-    )
+    url_by_media = await MediaService(db_session, local_media()).resolve_urls([photo.media_id for photo, _ in rows])
     dtos = photos_to_dtos(rows, url_by_media)
 
     # graph seeds 1 approved (self) + 1 pending (winger-suggested) photo.

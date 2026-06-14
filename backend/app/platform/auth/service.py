@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Config
@@ -13,11 +13,7 @@ from app.platform.auth.models import AuthIdentity
 from app.platform.auth.principal import User
 from app.platform.auth.schemas import SessionOut, user_out_from_principal
 from app.platform.auth.tokens import TokenService
-
-
-def _quote_literal(value: str) -> str:
-    """Single-quote a string for inlining into a SET LOCAL statement."""
-    return "'" + value.replace("'", "''") + "'"
+from app.utils.deps import set_request_user
 
 
 class AuthService:
@@ -76,7 +72,7 @@ class AuthService:
         scope. `SET LOCAL` is transaction-scoped, so it cannot leak across requests.
         """
         new_id = uuid4()
-        await self.db.execute(text(f"SET LOCAL app.user_id = {_quote_literal(str(new_id))}"))
+        await set_request_user(self.db, new_id)
         profile = Profile(id=new_id)
         if name:
             profile.chosen_name = name
