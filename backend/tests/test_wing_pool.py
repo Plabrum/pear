@@ -25,6 +25,7 @@ from app.domain.decisions.models import Decision
 from app.domain.discover.queries import fetch_wing_pool, is_active_wingperson
 from app.domain.wing_pool.transformers import row_to_wing_profile
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` runs `async def test_*` without a marker.
 
@@ -110,7 +111,7 @@ async def test_wing_profile_maps_to_camel_case(graph: DomainGraph, db_session: A
         page_offset=0,
     )
     row = next(r for r in rows if r.user_id == graph.dater_b.id)
-    dto = row_to_wing_profile(row)
+    dto = await row_to_wing_profile(row, local_media())
 
     assert dto.profileId == graph.dating_profile_b.id
     assert dto.userId == graph.dater_b.id

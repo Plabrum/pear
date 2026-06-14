@@ -57,6 +57,7 @@ from app.platform.auth.routes import auth_router
 from app.platform.base.models import BaseDBModel
 from app.platform.base.soft_delete import install_soft_delete_filter
 from app.platform.queue.config import queue_config
+from app.platform.realtime.routes import realtime_ws
 from app.utils.deps import get_dependencies
 from app.utils.discovery import discover_and_import
 from app.utils.exceptions import ApplicationError, exception_to_http_response
@@ -90,8 +91,11 @@ AUTH_PUBLIC_PATHS = [
 ]
 
 # Routes excluded from the auth middleware: health probe, OpenAPI schema/docs,
-# and the unauthenticated auth routes above.
-_AUTH_EXCLUDE = ["^/health", "^/schema", *AUTH_PUBLIC_PATHS]
+# the unauthenticated auth routes above, and the websocket route. `/ws`
+# authenticates the ES256 token ITSELF (from the `?token=` query param — React
+# Native's WebSocket can't set an Authorization header on the handshake), so the
+# HTTP bearer middleware must not reject the upgrade for lacking a header.
+_AUTH_EXCLUDE = ["^/health", "^/schema", "^/ws", *AUTH_PUBLIC_PATHS]
 
 
 @get("/health", sync_to_thread=False, exclude_from_auth=True)
@@ -202,6 +206,10 @@ def create_app(
             health,
             auth_router,
             api_router,
+            # Realtime websocket (Phase 6b). Stays at the root (`/ws`), not under
+            # `/api` — it is a long-lived socket, not an HTTP data/action route, and
+            # authenticates its own `?token=` access token (see realtime/routes.py).
+            realtime_ws,
         ],
         # The active config is shared via app state so the auth middleware / deps
         # verify with the SAME keypair that signed tokens. In prod every config is

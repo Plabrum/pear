@@ -32,6 +32,7 @@ from app.domain.matches.schemas import MatchSheet, MatchSummary
 from app.domain.matches.transformers import build_match_sheet, row_to_match
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
+from app.platform.media.client import BaseMediaClient
 
 
 class MatchesController(Controller):
@@ -40,9 +41,11 @@ class MatchesController(Controller):
     path = "/matches"
 
     @get("/", operation_id="getApiMatches")
-    async def list_matches(self, user: User, transaction: AsyncSession) -> list[MatchSummary]:
+    async def list_matches(
+        self, user: User, transaction: AsyncSession, media: BaseMediaClient
+    ) -> list[MatchSummary]:
         rows = await fetch_matches(transaction, user.id)
-        return [row_to_match(r) for r in rows]
+        return [await row_to_match(r, media) for r in rows]
 
     @get("/{matchId:uuid}/sheet", operation_id="getApiMatchesMatchIdSheet")
     async def get_match_sheet(self, matchId: UUID, user: User, transaction: AsyncSession) -> MatchSheet:

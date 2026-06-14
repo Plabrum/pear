@@ -39,6 +39,7 @@ from app.domain.winger_activity.transformers import (
 )
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
+from app.platform.media.client import BaseMediaClient
 
 
 class WingerActivityController(Controller):
@@ -61,10 +62,11 @@ class WingerActivityController(Controller):
         self,
         user: User,
         transaction: AsyncSession,
+        media: BaseMediaClient,
         limit: int = Parameter(query="limit", default=50, ge=1, le=100),
     ) -> list[PhotoActivityRow]:
         rows = await fetch_photos_activity(transaction, user.id, limit)
-        return [transform_photo(r) for r in rows]
+        return [await transform_photo(r, media) for r in rows]
 
     @get("/prompts", operation_id="getApiWingerActivityPrompts")
     async def get_prompts(

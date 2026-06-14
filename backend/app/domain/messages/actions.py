@@ -40,6 +40,7 @@ from app.domain.messages.queries import (
     mark_messages_read,
 )
 from app.domain.messages.schemas import SendMessageData
+from app.domain.messages.transformers import row_to_message
 from app.platform.actions.base import (
     BaseObjectAction,
     EmptyActionData,
@@ -98,8 +99,15 @@ class SendMessage(BaseObjectAction[Match, SendMessageData]):
                 preview = data.body if len(data.body) <= 80 else data.body[:77] + "…"
                 await deps.push.send(recipient_token, f"New message from {sender_name}", preview)
 
-        # TODO(Phase 6): broadcast the new message over the realtime channel so the
-        # recipient's open conversation updates live (Supabase Realtime today).
+        # Live messages (Phase 6b): broadcast the new message to the match channel
+        # AFTER COMMIT so a subscribed peer's open conversation updates live. The
+        # publish is registered as a one-shot `after_commit` listener — a rolled-back
+        # request broadcasts nothing, and a subscriber never sees an id before the row
+        # is durable. Replaces the Supabase postgres_changes subscription that
+        # `lib/messages-realtime.ts` used. `realtime` is always injected on the request
+        # path; the guard is only for unit tests that build ActionDeps without it.
+        if deps.realtime is not None:
+            deps.realtime.publish_message_after_commit(transaction, obj.id, row_to_message(row))
 
         return ActionExecutionResponse(
             message="Message sent",

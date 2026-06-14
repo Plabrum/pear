@@ -24,6 +24,7 @@ from app.domain.matches.schemas import (
     MatchSummary,
     MatchSummaryOther,
 )
+from app.platform.media.client import BaseMediaClient
 
 
 def _iso(value: datetime | None) -> str:
@@ -44,7 +45,7 @@ class MatchRow:
     city: City | None
     bio: str | None
     interests: list[Interest] | None
-    first_photo: str | None
+    first_photo: str | None  # S3 key (approved only) — presigned at transform time
 
 
 @dataclass
@@ -63,7 +64,10 @@ class MatchPromptRow:
     template_question: str | None
 
 
-def row_to_match(row: MatchRow) -> MatchSummary:
+async def row_to_match(row: MatchRow, media: BaseMediaClient) -> MatchSummary:
+    # `first_photo` is the other user's first APPROVED photo key (the query filters
+    # approved_at IS NOT NULL), so presigning it is safe. None stays None.
+    first_photo = await media.presign_download(row.first_photo) if row.first_photo is not None else None
     other = MatchSummaryOther(
         id=row.other_user_id,
         chosenName=row.chosen_name,
@@ -72,7 +76,7 @@ def row_to_match(row: MatchRow) -> MatchSummary:
         city=row.city,
         bio=row.bio,
         interests=list(row.interests) if row.interests is not None else [],
-        firstPhoto=row.first_photo,
+        firstPhoto=first_photo,
     )
     return MatchSummary(
         matchId=row.match_id,

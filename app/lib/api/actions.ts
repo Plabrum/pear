@@ -32,8 +32,11 @@ import {
   apiActionsActionGroupObjectIdExecuteObjectAction,
 } from '@/lib/api/generated/actions/actions';
 import { postApiPhotosUploadUrl } from '@/lib/api/generated/photos/photos';
+import { postApiProfilesMeAvatarUploadUrl } from '@/lib/api/generated/profiles/profiles';
 import type {
   ActionExecutionResponse,
+  AvatarUploadUrlData,
+  AvatarUploadUrlResponse,
   CreateDatingProfileData,
   CreatePhotoData,
   CreateProfilePromptData,
@@ -149,11 +152,25 @@ export function addPhoto(data: CreatePhotoData): Promise<ActionExecutionResponse
 }
 
 /**
- * Former `POST /api/photos/upload-url`. This stayed a dedicated route (NOT an
- * action) — re-exported here so every photo write lives in one module.
+ * `POST /api/photos/upload-url` — a dedicated route (NOT an action), re-exported
+ * here so every photo write lives in one module. Phase 6 storage: the response is
+ * a presigned S3 PUT `{ uploadUrl, key }` (was the supabase-js `{ path, uploadToken }`).
+ * The client `PUT`s the JPEG bytes to `uploadUrl`, then writes the metadata row via
+ * `addPhoto({ storageUrl: key, ... })`.
  */
 export function getPhotoUploadUrl(data: PhotoUploadUrlData): Promise<PhotoUploadUrlResponse> {
   return postApiPhotosUploadUrl(data);
+}
+
+/**
+ * `POST /api/profiles/me/avatar-upload-url` — a dedicated route (NOT an action).
+ * Phase 6 storage: mints a presigned S3 PUT for the CALLER's own avatar (the key is
+ * rooted in the caller's id server-side; no datingProfileId needed). Returns
+ * `{ uploadUrl, key, publicUrl }`. The client `PUT`s bytes to `uploadUrl`, then
+ * PATCHes the profile with `avatarUrl = key`; `publicUrl` is the stable read URL.
+ */
+export function getAvatarUploadUrl(data: AvatarUploadUrlData): Promise<AvatarUploadUrlResponse> {
+  return postApiProfilesMeAvatarUploadUrl(data);
 }
 
 /** Former `POST /api/photos/{id}/approve`. Object-scoped (photo id). */

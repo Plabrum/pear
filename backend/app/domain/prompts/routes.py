@@ -32,6 +32,7 @@ from app.domain.prompts.transformers import (
 )
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
+from app.platform.media.client import BaseMediaClient
 
 ONBOARDING_PROMPT_COUNT = 5
 
@@ -58,9 +59,14 @@ class ProfilePromptsController(Controller):
     path = "/profile-prompts"
 
     @get("/me", operation_id="getApiProfilePromptsMe")
-    async def own_prompts(self, user: User, transaction: AsyncSession) -> list[ProfilePrompt]:
+    async def own_prompts(
+        self, user: User, transaction: AsyncSession, media: BaseMediaClient
+    ) -> list[ProfilePrompt]:
         bundles = await fetch_own_profile_prompts(transaction, user.id)
-        return [row_to_profile_prompt(prompt, question, responses) for prompt, question, responses in bundles]
+        return [
+            row_to_profile_prompt(prompt, question, responses, media)
+            for prompt, question, responses in bundles
+        ]
 
 
 prompts_router = Router(

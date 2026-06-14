@@ -23,6 +23,7 @@ from app.domain.likes_you.schemas import LikesYouCountResponse, LikesYouProfile
 from app.domain.likes_you.transformers import row_to_likes_you_profile
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
+from app.platform.media.client import BaseMediaClient
 
 
 class LikesYouController(Controller):
@@ -35,6 +36,7 @@ class LikesYouController(Controller):
         self,
         user: User,
         transaction: AsyncSession,
+        media: BaseMediaClient,
         page_size: int = Parameter(query="pageSize", default=20, ge=1, le=100),
         page_offset: int = Parameter(query="pageOffset", default=0, ge=0),
     ) -> list[LikesYouProfile]:
@@ -44,7 +46,7 @@ class LikesYouController(Controller):
             page_size=page_size,
             page_offset=page_offset,
         )
-        return [row_to_likes_you_profile(r) for r in rows]
+        return [await row_to_likes_you_profile(r, media) for r in rows]
 
     @get("/count", operation_id="getApiLikesYouCount")
     async def get_likes_you_count(self, user: User, transaction: AsyncSession) -> LikesYouCountResponse:

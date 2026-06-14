@@ -24,6 +24,7 @@ from app.domain.discover.schemas import DiscoverProfile
 from app.domain.discover.transformers import row_to_discover_profile
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
+from app.platform.media.client import BaseMediaClient
 
 
 class DiscoverController(Controller):
@@ -36,6 +37,7 @@ class DiscoverController(Controller):
         self,
         user: User,
         transaction: AsyncSession,
+        media: BaseMediaClient,
         page_size: int = Parameter(query="pageSize", default=20, ge=1, le=100),
         page_offset: int = Parameter(query="pageOffset", default=0, ge=0),
         filter_winger_id: UUID | None = Parameter(query="filterWingerId", default=None, required=False),
@@ -51,7 +53,7 @@ class DiscoverController(Controller):
             winger_only=bool(winger_only),
             likes_you_only=bool(likes_you_only),
         )
-        return [row_to_discover_profile(r) for r in rows]
+        return [await row_to_discover_profile(r, media) for r in rows]
 
 
 discover_router = Router(

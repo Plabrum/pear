@@ -26,6 +26,7 @@ from app.domain.winger_activity.schemas import (
     PromptActivityRow,
     PromptActivityStatus,
 )
+from app.platform.media.client import BaseMediaClient
 
 
 def _iso(value: datetime | None) -> str:
@@ -51,7 +52,7 @@ def transform_suggestion(row: SuggestionRow) -> PeopleActivityRow:
     )
 
 
-def transform_photo(row: PhotoRow) -> PhotoActivityRow:
+async def transform_photo(row: PhotoRow, media: BaseMediaClient) -> PhotoActivityRow:
     status: PhotoActivityStatus
     if row.rejected_at is not None:
         status = "not_accepted"
@@ -63,7 +64,9 @@ def transform_photo(row: PhotoRow) -> PhotoActivityRow:
         id=row.id,
         daterId=row.dater_id,
         daterName=row.dater_name or "",
-        storageUrl=row.storage_url,
+        # `storage_url` holds an S3 key (Phase 6); serve a presigned GET URL. This
+        # feed is the caller's OWN winger-activity (RLS-scoped), so the gate holds.
+        storageUrl=await media.presign_download(row.storage_url),
         status=status,
         createdAt=_iso(row.created_at),
     )

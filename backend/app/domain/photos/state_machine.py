@@ -9,7 +9,7 @@ approval-machine mapping) we surface that timestamp pair as a derived
 Topology (owner = the dater who owns the profile; modeled as `Role.DATER`):
 
     PENDING --(dater)--> APPROVED     # sets approved_at = now()
-    PENDING --(dater)--> REJECTED     # sets rejected_at = now() (+ delete storage — Phase 6)
+    PENDING --(dater)--> REJECTED     # sets rejected_at = now() (storage delete is in the action)
     APPROVED            (terminal)
     REJECTED            (terminal)
 
@@ -93,7 +93,9 @@ class RejectedState(State[PhotoApprovalState, ProfilePhoto]):
     ) -> None:
         obj.rejected_at = datetime.now(tz=UTC)
         obj.approved_at = None
-        # TODO(Phase 6): delete the rejected photo's bytes from object storage.
+        # Storage deletion (the rejected photo's S3 object) happens in the
+        # RejectPhoto action, which has the `media` client — the state machine only
+        # owns the timestamp columns.
 
 
 photo_approval_machine = StateMachine[PhotoApprovalState, ProfilePhoto](

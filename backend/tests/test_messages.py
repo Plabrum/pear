@@ -47,7 +47,14 @@ from tests.fixtures.graph import DomainGraph
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
 
 
-def _deps(session: AsyncSession, *, user_id, role: Role = Role.DATER, push: object | None = None) -> ActionDeps:
+def _deps(
+    session: AsyncSession,
+    *,
+    user_id,
+    role: Role = Role.DATER,
+    push: object | None = None,
+    realtime: object | None = None,
+) -> ActionDeps:
     """ActionDeps backed by the test session and a given actor."""
     return ActionDeps(
         transaction=session,
@@ -57,6 +64,8 @@ def _deps(session: AsyncSession, *, user_id, role: Role = Role.DATER, push: obje
         push=push if push is not None else MagicMock(send=AsyncMock()),
         email=MagicMock(),
         state_machine_service=StateMachineService(transaction=session),
+        realtime=realtime if realtime is not None else MagicMock(publish_message_after_commit=MagicMock()),
+        media=MagicMock(),
     )
 
 
@@ -158,6 +167,31 @@ async def test_send_message_inserts_and_pushes(graph: DomainGraph, db_session: A
     assert token == "ExpoPushToken[recipient]"
     assert graph.dater_a.chosen_name in title
     assert body == "Hey there, nice to match!"
+
+
+async def test_send_message_publishes_to_match_channel_after_commit(
+    graph: DomainGraph, db_session: AsyncSession
+) -> None:
+    """The send action schedules a realtime broadcast of the new message to the
+    match channel (the after-commit publish that replaces Supabase postgres_changes).
+    """
+    realtime = MagicMock(publish_message_after_commit=MagicMock())
+    deps = _deps(db_session, user_id=graph.dater_a.id, realtime=realtime)
+
+    result = await SendMessage.execute(
+        graph.match, SendMessageData(body="live!"), db_session, deps
+    )
+
+    # Broadcast was scheduled once, for THIS match, carrying the inserted message DTO.
+    realtime.publish_message_after_commit.assert_called_once()
+    tx_arg, match_id_arg, message_dto = realtime.publish_message_after_commit.call_args.args
+    assert tx_arg is db_session
+    assert match_id_arg == graph.match.id
+    # The DTO is the camelCase Message the client consumes (matchId/senderId/body).
+    assert message_dto.id == result.created_id
+    assert message_dto.matchId == graph.match.id
+    assert message_dto.senderId == graph.dater_a.id
+    assert message_dto.body == "live!"
 
 
 async def test_send_message_truncates_long_preview(graph: DomainGraph, db_session: AsyncSession) -> None:

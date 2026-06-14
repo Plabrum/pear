@@ -32,6 +32,7 @@ from app.domain.discover.queries import fetch_discover_pool
 from app.domain.discover.transformers import row_to_discover_profile
 from app.domain.profiles.enums import Gender
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
 
@@ -92,7 +93,7 @@ async def test_discover_row_maps_to_camel_case(graph: DomainGraph, db_session: A
     await _normalize_ages(graph, db_session)
     rows = await fetch_discover_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)
     suggested = next(r for r in rows if r.user_id == graph.dater_b.id)
-    dto = row_to_discover_profile(suggested)
+    dto = await row_to_discover_profile(suggested, local_media())
 
     assert dto.profileId == graph.dating_profile_b.id
     assert dto.userId == graph.dater_b.id

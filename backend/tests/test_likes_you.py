@@ -25,6 +25,7 @@ from app.domain.decisions.models import Decision
 from app.domain.discover.queries import fetch_likes_you_count, fetch_likes_you_pool
 from app.domain.likes_you.transformers import row_to_likes_you_profile
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` runs `async def test_*` without a marker.
 
@@ -108,7 +109,7 @@ async def test_likes_you_row_maps_to_camel_case(graph: DomainGraph, db_session: 
     await db_session.flush()
 
     rows = await fetch_likes_you_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)
-    dto = row_to_likes_you_profile(rows[0])
+    dto = await row_to_likes_you_profile(rows[0], local_media())
 
     assert dto.userId == graph.dater_c.id
     assert dto.chosenName == graph.dater_c.chosen_name
