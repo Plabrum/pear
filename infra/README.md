@@ -280,3 +280,13 @@ infra/
     ├── ecs_service/     # DORMANT
     └── networking/      # DORMANT: VPC/subnets for the ECS path
 ```
+
+> **Vestigial in `app_stack` (ECS path only):** the SES inbound-email → S3 →
+> `email_webhook` Lambda block (`aws_ses_receipt_rule*`, `aws_lambda_function.email_webhook`,
+> `inbound_emails` bucket) is sloopquest's support-inbox feature, which **Pear does not
+> use**. It reads `WEBHOOK_SECRET` from Secrets Manager — a key Pear never seeds (see the
+> Secrets Manager block above; there is no `WEBHOOK_SECRET`). It is inert on the active
+> `ec2` path (the whole `app_stack` module is dormant). If/when the ECS path is ever
+> enabled, either drop that block from `app_stack/main.tf` or seed `WEBHOOK_SECRET` first,
+> or the apply will fail resolving the missing secret key. Left in place deliberately to
+> keep the validated `ecs` tree intact.
