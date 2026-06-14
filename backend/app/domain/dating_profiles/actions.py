@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from typing import ClassVar
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,16 +15,13 @@ from app.domain.dating_profiles.schemas import ReportActionData, SuggestActionDa
 from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.queries import (
     both_sides_approved,
-    create_match_system,
     dater_push_and_winger_name,
     find_mutual_match,
     insert_wing_suggestion,
     is_active_wingperson,
-    push_tokens_for,
     upsert_direct_decision,
 )
 from app.domain.decisions.schemas import fields_set
-from app.domain.matches.models import Match
 from app.domain.reports.queries import insert_report, upsert_decline_decision
 from app.platform.actions.base import (
     BaseObjectAction,
@@ -34,44 +31,25 @@ from app.platform.actions.base import (
 from app.platform.actions.deps import ActionDeps
 from app.platform.actions.enums import ActionGroupType, ActionIcon
 from app.platform.actions.schemas import ActionExecutionResponse
+from app.platform.queue.enums import TaskName
+from app.platform.queue.transactions import dispatch_task
 from app.platform.state_machine.roles import Role
-
-MATCH_PUSH_TITLE = "It's a Match! 🎉"
-MATCH_PUSH_BODY = "You have a new match. Say hello!"
 
 SUGGESTION_PUSH_TITLE = "New profile suggestion 👀"
 
 
-async def _push_match_created(
-    transaction: AsyncSession,
-    deps: ActionDeps,
-    user_a: UUID,
-    user_b: UUID,
-) -> None:
-    tokens = await push_tokens_for(transaction, [user_a, user_b])
-    for token in tokens:
-        await deps.push.send(token, MATCH_PUSH_TITLE, MATCH_PUSH_BODY)
+async def _is_fresh_mutual(transaction: AsyncSession, user_a: UUID, user_b: UUID) -> bool:
+    """True when the pair just became mutually approved and no match exists yet.
 
-
-async def _finalize_match(
-    transaction: AsyncSession,
-    deps: ActionDeps,
-    user_a: UUID,
-    user_b: UUID,
-) -> tuple[bool, Match | None]:
-    """Create the match if both sides approved and it doesn't exist yet.
-
-    Returns (created, match). `created` is True only when this call inserted a new
-    matches row. Fires the match push to both users on creation.
+    Read under the caller's OWN RLS scope: the Like actor is the actor of
+    (me -> target) and the recipient of (target -> me), so `decisions_select`
+    exposes both directions; `matches_select` exposes any existing pair match. This
+    is purely the client-overlay signal — the match row itself is formed by the
+    FORM_MATCH task (system mode), never in this request.
     """
-    existing = await find_mutual_match(transaction, user_a, user_b)
-    if existing is not None:
-        return False, existing
-    if not await both_sides_approved(transaction, user_a, user_b):
-        return False, None
-    match = await create_match_system(transaction, user_a, user_b)
-    await _push_match_created(transaction, deps, match.user_a_id, match.user_b_id)
-    return True, match
+    if await find_mutual_match(transaction, user_a, user_b) is not None:
+        return False
+    return await both_sides_approved(transaction, user_a, user_b)
 
 
 # ── Action keys + group ────────────────────────────────────────────────────────
@@ -96,11 +74,12 @@ dating_profile_swipe_actions = action_group_factory(
 
 @dating_profile_swipe_actions
 class Like(BaseObjectAction[DatingProfile, EmptyActionData]):
-    """A dater likes the target dating profile (upsert approved + match-check).
+    """A dater likes the target dating profile (upsert approved + match signal).
 
     Absorbs the former act-on-suggestion path: the upsert lands on the winger's
     pending row when one exists (preserving `suggested_by`), else creates a fresh
-    row. Either way the match-check runs.
+    row. Match formation itself is deferred to the FORM_MATCH task (system mode);
+    this action only enqueues it and reports the overlay signal to the client.
     """
 
     action_key: ClassVar[DatingProfileActionKey] = DatingProfileActionKey.LIKE
@@ -122,12 +101,29 @@ class Like(BaseObjectAction[DatingProfile, EmptyActionData]):
     ) -> ActionExecutionResponse:
         actor_id = deps.user.id
         recipient_id = obj.user_id
+        # Upsert the actor's OWN decision under their RLS scope (lands on a winger's
+        # pending row when one exists, preserving `suggested_by`).
         await upsert_direct_decision(transaction, actor_id, recipient_id, DecisionType.APPROVED)
-        created, match = await _finalize_match(transaction, deps, actor_id, recipient_id)
+
+        # Detect mutual under the actor's OWN scope purely for the client overlay
+        # signal; the match row is formed by the FORM_MATCH task (system mode),
+        # enqueued after this decision commits so the task sees it.
+        fresh_match = await _is_fresh_mutual(transaction, actor_id, recipient_id)
+        if fresh_match:
+            await dispatch_task(
+                transaction,
+                deps.request,
+                TaskName.FORM_MATCH,
+                actor_id=str(actor_id),
+                recipient_id=str(recipient_id),
+            )
         return ActionExecutionResponse(
-            message="It's a match!" if created else "Liked",
+            message="It's a match!" if fresh_match else "Liked",
             invalidate_queries=["decisions", "matches", "dating_profiles"],
-            created_id=match.id if (created and match is not None) else None,
+            # Non-null => the client shows the match overlay. The real match id is
+            # not known here (the task creates the row); a sentinel preserves the
+            # existing `created_id != null` contract without forging a match row.
+            created_id=uuid4() if fresh_match else None,
         )
 
 

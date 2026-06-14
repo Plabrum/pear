@@ -24,11 +24,11 @@ class PhotosController(Controller):
     ) -> OwnPhotosResponse:
         """The caller's OWN photos (pending + approved — the editor shows both).
 
-        Ownership satisfies the read gate, so the media URLs are resolved in one
-        batched system-mode pass (resolve_urls_system) keyed by each photo's media_id.
+        Ownership satisfies the media SELECT policy, so the URLs are resolved under
+        the caller's own scope in one batched pass keyed by each photo's media_id.
         """
         rows = await fetch_own_photos(transaction, user.id)
-        url_by_media = await media_service.resolve_urls_system([photo.media_id for photo, _ in rows])
+        url_by_media = await media_service.resolve_urls([photo.media_id for photo, _ in rows])
         return photos_to_dtos(rows, url_by_media)
 
     @get("/suggested", operation_id="getApiPhotosSuggested")

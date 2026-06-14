@@ -222,7 +222,11 @@ async def test_like_no_match(graph: DomainGraph, db_session: AsyncSession) -> No
 
 async def test_like_creates_match_on_mutual(graph: DomainGraph, db_session: AsyncSession) -> None:
     # Seed dater_c -> dater_a as an existing approval, then dater_a likes dater_c
-    # back: the second approval drives match formation.
+    # back: the second approval makes the pair mutual. The Like enqueues the
+    # FORM_MATCH task, which (QUEUE_SYNC=1 -> inline) idempotently inserts the
+    # matches row under system mode. The action returns a non-null `created_id`
+    # purely as the client's match-overlay signal (NOT the real match id, which the
+    # task owns).
     db_session.add(
         Decision(
             actor_id=graph.dater_c.id,
@@ -235,10 +239,11 @@ async def test_like_creates_match_on_mutual(graph: DomainGraph, db_session: Asyn
     deps = _deps(db_session, user_id=graph.dater_a.id)
     result = await Like.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps)
 
+    # Non-null overlay signal on a fresh mutual.
     assert result.created_id is not None
+    # The FORM_MATCH task formed the actual match for the pair.
     match = await find_mutual_match(db_session, graph.dater_a.id, graph.dater_c.id)
     assert match is not None
-    assert match.id == result.created_id
 
 
 async def test_like_lands_on_pending_winger_suggestion(graph: DomainGraph, db_session: AsyncSession) -> None:

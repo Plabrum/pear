@@ -54,7 +54,7 @@ class ProfilePromptsController(Controller):
         self, user: User, transaction: AsyncSession, media_service: MediaService
     ) -> list[ProfilePrompt]:
         bundles = await fetch_own_profile_prompts(transaction, user.id)
-        url_by_media = await media_service.resolve_urls_system(prompt_bundle_media_ids(bundles))
+        url_by_media = await media_service.resolve_urls(prompt_bundle_media_ids(bundles))
         return [
             row_to_profile_prompt(prompt, question, responses, url_by_media) for prompt, question, responses in bundles
         ]

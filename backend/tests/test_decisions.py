@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import config
 from app.domain.dating_profiles.actions import Like
 from app.domain.dating_profiles.enums import City, Interest
 from app.domain.decisions.enums import DecisionType
@@ -17,11 +18,13 @@ from app.domain.decisions.queries import (
     fetch_pending_suggestions,
     find_mutual_match,
 )
+from app.domain.decisions.tasks import form_match
 from app.domain.decisions.transformers import (
     SuggestionRow,
     row_to_pending_suggestion,
     transform_my_suggestion,
 )
+from app.domain.matches.models import Match
 from app.domain.matches.queries import (
     fetch_match_other_user_id,
     fetch_matches,
@@ -171,6 +174,76 @@ async def test_merged_like_flips_winger_pending_row(graph: DomainGraph, db_sessi
     card = next(r for r in my if r.recipient_name == graph.dater_b.chosen_name)
     assert transform_my_suggestion(card).status == "matched"
     assert await find_mutual_match(db_session, graph.dater_a.id, graph.dater_b.id) is not None
+
+
+# ── FORM_MATCH task (match formation moved off the request path) ──────────────
+
+
+def _ctx() -> dict[str, object]:
+    """Sync-dispatch ctx: just the config (no worker-injected push client)."""
+    return {"config": config}
+
+
+async def _count_matches(db_session: AsyncSession, a, b) -> int:
+    lo, hi = sorted([a, b], key=str)
+    rows = (
+        (await db_session.execute(select(Match).where(Match.user_a_id == lo, Match.user_b_id == hi)))
+        .scalars()
+        .all()
+    )
+    return len(rows)
+
+
+async def test_form_match_creates_on_mutual(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # dater_a and dater_c mutually approve, with no match yet — the task forms it.
+    db_session.add_all(
+        [
+            Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, decision=DecisionType.APPROVED),
+            Decision(actor_id=graph.dater_c.id, recipient_id=graph.dater_a.id, decision=DecisionType.APPROVED),
+        ]
+    )
+    await db_session.flush()
+    assert await _count_matches(db_session, graph.dater_a.id, graph.dater_c.id) == 0
+
+    await form_match(
+        _ctx(),
+        transaction=db_session,
+        actor_id=str(graph.dater_a.id),
+        recipient_id=str(graph.dater_c.id),
+    )
+
+    assert await find_mutual_match(db_session, graph.dater_a.id, graph.dater_c.id) is not None
+    assert await _count_matches(db_session, graph.dater_a.id, graph.dater_c.id) == 1
+
+
+async def test_form_match_is_idempotent(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # The graph already seeds the dater_a <-> dater_b match. Re-running the task must
+    # not insert a duplicate (it returns early on an existing match).
+    assert await _count_matches(db_session, graph.dater_a.id, graph.dater_b.id) == 1
+    await form_match(
+        _ctx(),
+        transaction=db_session,
+        actor_id=str(graph.dater_a.id),
+        recipient_id=str(graph.dater_b.id),
+    )
+    assert await _count_matches(db_session, graph.dater_a.id, graph.dater_b.id) == 1
+
+
+async def test_form_match_noop_when_not_mutual(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Only one side approved -> no match is formed (the second like will re-enqueue).
+    db_session.add(
+        Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, decision=DecisionType.APPROVED)
+    )
+    await db_session.flush()
+
+    await form_match(
+        _ctx(),
+        transaction=db_session,
+        actor_id=str(graph.dater_a.id),
+        recipient_id=str(graph.dater_c.id),
+    )
+    assert await find_mutual_match(db_session, graph.dater_a.id, graph.dater_c.id) is None
+    assert await _count_matches(db_session, graph.dater_a.id, graph.dater_c.id) == 0
 
 
 # ── matches: reads ───────────────────────────────────────────────────────────

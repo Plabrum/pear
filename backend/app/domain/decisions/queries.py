@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, and_, desc, exists, or_, select, text
+from sqlalchemy import Row, and_, desc, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -128,34 +128,6 @@ async def both_sides_approved(db: AsyncSession, user_a: UUID, user_b: UUID) -> b
     ).all()
     pairs = {(a, r) for a, r in rows}
     return (user_a, user_b) in pairs and (user_b, user_a) in pairs
-
-
-async def create_match_system(db: AsyncSession, user_a: UUID, user_b: UUID) -> Match:
-    """Insert the matches row under the honored system-mode escape.
-
-    The `matches_insert` RLS policy is `WITH CHECK (public.is_system_mode())` — an
-    ordinary user can never forge a match. We briefly enable `app.is_system_mode`
-    for just this INSERT (SET LOCAL is transaction-scoped, restored immediately
-    after) so the match is created as a SYSTEM operation.
-
-    Ids are ordered to satisfy the `ordered_match_ids` CHECK (user_a_id < user_b_id).
-    """
-    lo, hi = (user_a, user_b) if str(user_a) < str(user_b) else (user_b, user_a)
-    match = Match(user_a_id=lo, user_b_id=hi)
-    db.add(match)
-    # Enable the escape for the flush, then RESTORE the prior value so the rest of
-    # the request keeps its original scope. In a normal request that prior value is
-    # `false` (user-scoped); under the system-mode test/worker path it's `true`, so
-    # we must not hardcode `false` or we'd break subsequent reads. SET LOCAL is
-    # transaction-scoped and rolls back with the transaction.
-    prior = (await db.execute(text("SELECT current_setting('app.is_system_mode', true)"))).scalar_one_or_none()
-    await db.execute(text("SET LOCAL app.is_system_mode = true"))
-    try:
-        await db.flush()
-    finally:
-        restore = "true" if prior == "true" else "false"
-        await db.execute(text(f"SET LOCAL app.is_system_mode = {restore}"))
-    return match
 
 
 # ── Authorization + push lookups ──────────────────────────────────────────────

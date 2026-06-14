@@ -23,6 +23,7 @@ _RLS_TABLES = (
     "matches",
     "messages",
     "profile_reports",
+    "media",
 )
 
 
@@ -548,6 +549,83 @@ _PROFILE_REPORTS = [
 ]
 
 
+# ── media ────────────────────────────────────────────────────────────────────
+# Bespoke per-command policies (NOT the generic WingpersonScopedMixin FOR ALL).
+#
+# SELECT mirrors profile_photos visibility EXACTLY so a viewer may read a media row
+# iff they may see a photo backing it: owner, the photo's suggester, or — for an
+# active dating profile — an approved photo. Avatars are public-read. A matched
+# viewer therefore presigns an approved photo's URL under their OWN scope (no system
+# mode). The owner + their active wingperson always see their own media directly.
+#
+# INSERT/UPDATE/DELETE stay owner + active wingperson (the management surface): a
+# winger uploads/curates media for the dater they wing.
+_MEDIA = [
+    _policy(
+        "media",
+        "media_select",
+        """
+        AS PERMISSIVE
+        FOR SELECT
+        TO pear_app
+        USING (public.is_system_mode()
+          OR owner_id = public.current_user_id()
+          OR public.is_active_wingperson(owner_id)
+          OR EXISTS (
+            SELECT 1
+            FROM public.profile_photos pp
+            JOIN public.dating_profiles dp ON dp.id = pp.dating_profile_id
+            WHERE pp.media_id = media.id
+              AND (
+                dp.user_id = public.current_user_id()
+                OR pp.suggester_id = public.current_user_id()
+                OR (dp.is_active = true AND pp.approved_at IS NOT NULL)
+              )
+          )
+          OR EXISTS (
+            SELECT 1 FROM public.profiles p WHERE p.avatar_media_id = media.id
+          ))
+        """,
+    ),
+    _policy(
+        "media",
+        "media_insert",
+        """
+        AS PERMISSIVE
+        FOR INSERT
+        TO pear_app
+        WITH CHECK (public.is_system_mode()
+          OR owner_id = public.current_user_id()
+          OR public.is_active_wingperson(owner_id))
+        """,
+    ),
+    _policy(
+        "media",
+        "media_update",
+        """
+        AS PERMISSIVE
+        FOR UPDATE
+        TO pear_app
+        USING (public.is_system_mode()
+          OR owner_id = public.current_user_id()
+          OR public.is_active_wingperson(owner_id))
+        """,
+    ),
+    _policy(
+        "media",
+        "media_delete",
+        """
+        AS PERMISSIVE
+        FOR DELETE
+        TO pear_app
+        USING (public.is_system_mode()
+          OR owner_id = public.current_user_id()
+          OR public.is_active_wingperson(owner_id))
+        """,
+    ),
+]
+
+
 PEAR_RLS_POLICIES: list[PGPolicy] = [
     *_PROFILES,
     *_DATING_PROFILES,
@@ -560,6 +638,7 @@ PEAR_RLS_POLICIES: list[PGPolicy] = [
     *_MATCHES,
     *_MESSAGES,
     *_PROFILE_REPORTS,
+    *_MEDIA,
 ]
 
 

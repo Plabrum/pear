@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.photos.actions import (
@@ -66,8 +66,9 @@ async def _get_photo(session: AsyncSession, photo_id) -> ProfilePhoto | None:
 
 async def test_list_own_photos_ordered_with_suggester(graph: DomainGraph, db_session: AsyncSession) -> None:
     rows = await fetch_own_photos(db_session, graph.dater_a.id)
-    # The route resolves every photo's media_id in one batched system-mode pass.
-    url_by_media = await MediaService(db_session, local_media()).resolve_urls_system(
+    # The route resolves every photo's media_id in one batched pass under the
+    # caller's own scope (ownership satisfies the media SELECT policy).
+    url_by_media = await MediaService(db_session, local_media()).resolve_urls(
         [photo.media_id for photo, _ in rows]
     )
     dtos = photos_to_dtos(rows, url_by_media)
@@ -346,27 +347,42 @@ async def test_reorder_photo_denied_for_non_owner(graph: DomainGraph, db_session
         await ReorderPhoto.execute(graph.pending_photo, data, db_session, deps)
 
 
-# ── Matched viewer: approved photo URL via system resolve, no direct media row ───
+# ── Matched viewer: approved photo URL under the viewer's OWN scope (no system) ──
 
 
 async def test_matched_viewer_resolves_approved_photo_url(
     graph: DomainGraph, db_session: AsyncSession, acting_as: ActingAs
 ) -> None:
-    # dater_b is matched with dater_a but is neither owner nor wingperson of dater_a,
-    # so media RLS hides dater_a's media rows from a direct SELECT. The photos read
-    # path authorizes the approved photo, then resolves its URL in system mode.
+    # dater_b is matched with dater_a but is neither owner nor wingperson of dater_a.
+    # The media SELECT policy mirrors profile_photos visibility, so dater_b can read
+    # the APPROVED photo's media row (dater_a's profile is active + the photo is
+    # approved) and presign its URL entirely under their OWN scope — no system mode.
     approved_media_id = graph.approved_photo.media_id
     async with acting_as(graph.dater_b.id) as s:
-        # Sanity: dater_b cannot directly read the owner's media row.
-        assert (await s.execute(select(func.count()).select_from(Media))).scalar_one() == 0
+        # The viewer can directly SELECT the approved photo's media row.
+        row = (await s.execute(select(Media).where(Media.id == approved_media_id))).scalar_one_or_none()
+        assert row is not None and row.id == approved_media_id
 
         service = MediaService(s, local_media())
-        urls = await service.resolve_urls_system([approved_media_id])
+        urls = await service.resolve_urls([approved_media_id])
         assert approved_media_id in urls
         assert urls[approved_media_id].startswith("http")
         # READY media resolves to its processed (WebP) key.
         processed_key = graph.approved_media.processed_key
         assert processed_key is not None and processed_key in urls[approved_media_id]
 
-        # System mode was restored: the media row is invisible again.
-        assert (await s.execute(select(func.count()).select_from(Media))).scalar_one() == 0
+
+async def test_matched_viewer_cannot_resolve_pending_photo_media(
+    graph: DomainGraph, db_session: AsyncSession, acting_as: ActingAs
+) -> None:
+    # The pending (winger-suggested, NOT approved) photo's media must stay hidden
+    # from a matched viewer: media_select only exposes APPROVED photos cross-user, so
+    # the row is unreadable and resolve_urls yields nothing for it.
+    pending_media_id = graph.pending_photo.media_id
+    async with acting_as(graph.dater_b.id) as s:
+        row = (await s.execute(select(Media).where(Media.id == pending_media_id))).scalar_one_or_none()
+        assert row is None
+
+        service = MediaService(s, local_media())
+        urls = await service.resolve_urls([pending_media_id])
+        assert urls == {}
