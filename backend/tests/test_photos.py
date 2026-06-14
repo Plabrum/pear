@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -22,10 +23,10 @@ from app.domain.photos.exceptions import (
     PhotoNotFoundError,
 )
 from app.domain.photos.models import ProfilePhoto
-from app.domain.photos.queries import fetch_own_photos
+from app.domain.photos.queries import SuggestedPhotoRow, fetch_own_photos, fetch_suggested_photos
 from app.domain.photos.schemas import CreatePhotoData, ReorderPhotoData
 from app.domain.photos.state_machine import derive_state
-from app.domain.photos.transformers import photos_to_dtos
+from app.domain.photos.transformers import photos_to_dtos, suggested_photo_to_dto
 from app.platform.actions.base import EmptyActionData
 from app.platform.actions.deps import ActionDeps
 from app.platform.auth.principal import User
@@ -94,6 +95,77 @@ async def test_list_own_photos_ordered_with_suggester(graph: DomainGraph, db_ses
 async def test_list_own_photos_empty_for_unrelated_dater(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_b's profile has no seeded photos.
     assert await fetch_own_photos(db_session, graph.dater_b.id) == []
+
+
+# ── Reads: photos I suggested (suggester_id = me) ────────────────────────────────
+
+
+async def test_fetch_suggested_photos(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # The graph seeds one winger-suggested pending photo for dater_a.
+    rows = await fetch_suggested_photos(db_session, graph.winger.id, 50)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.id == graph.pending_photo.id
+    assert row.dater_id == graph.dater_a.id
+    assert row.dater_name == graph.dater_a.chosen_name
+    assert row.approved_at is None
+    assert row.rejected_at is None
+
+    dto = await suggested_photo_to_dto(row, local_media())
+    assert dto.daterId == graph.dater_a.id
+    # storageUrl presigns the media's servable key; the pending media is READY, so its
+    # processed (WebP) key is the servable one.
+    assert dto.storageUrl.startswith("http")
+    processed_key = graph.pending_media.processed_key
+    assert processed_key is not None and processed_key in dto.storageUrl
+    assert dto.status == "pending"
+
+
+async def test_fetch_suggested_photos_scoped_to_suggester(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # The approved photo was self-uploaded (suggester_id is None), so it must NOT
+    # appear in the winger's suggested feed.
+    rows = await fetch_suggested_photos(db_session, graph.winger.id, 50)
+    assert all(r.id != graph.approved_photo.id for r in rows)
+    # A user who suggested nothing sees an empty list.
+    assert await fetch_suggested_photos(db_session, graph.dater_c.id, 50) == []
+
+
+async def test_suggested_photos_honors_limit(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Seed a second winger-suggested photo so the feed has > 1 row, then assert limit trims it.
+    media = await _seed_media(db_session, graph.dater_a.id)
+    db_session.add(
+        ProfilePhoto(
+            dating_profile_id=graph.dating_profile_a.id,
+            suggester_id=graph.winger.id,
+            media_id=media.id,
+            display_order=9,
+            approved_at=None,
+        )
+    )
+    await db_session.flush()
+    assert len(await fetch_suggested_photos(db_session, graph.winger.id, 50)) == 2
+    assert len(await fetch_suggested_photos(db_session, graph.winger.id, 1)) == 1
+
+
+async def test_suggested_photo_status_matrix(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Fold approval timestamps to the wire status (rejected wins over approved).
+    def _row(approved: datetime | None, rejected: datetime | None) -> SuggestedPhotoRow:
+        return SuggestedPhotoRow(
+            id=graph.pending_photo.id,
+            dater_id=graph.dater_a.id,
+            dater_name="Dana",
+            storage_url="some/key.webp",
+            approved_at=approved,
+            rejected_at=rejected,
+            created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        )
+
+    now = datetime(2026, 1, 2, tzinfo=UTC)
+    media = local_media()
+    assert (await suggested_photo_to_dto(_row(now, now), media)).status == "not_accepted"
+    assert (await suggested_photo_to_dto(_row(None, now), media)).status == "not_accepted"
+    assert (await suggested_photo_to_dto(_row(now, None), media)).status == "approved"
+    assert (await suggested_photo_to_dto(_row(None, None), media)).status == "pending"
 
 
 # ── State derivation ─────────────────────────────────────────────────────────────

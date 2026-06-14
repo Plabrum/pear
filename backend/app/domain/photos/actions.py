@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from enum import StrEnum
+from typing import ClassVar
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +39,15 @@ async def _photo_owner_id(transaction: AsyncSession, photo: ProfilePhoto) -> UUI
 
 # ── Action group ───────────────────────────────────────────────────────────────
 
+
+class PhotoActionKey(StrEnum):
+    CREATE = "create"
+    APPROVE = "approve"
+    REJECT = "reject"
+    DELETE = "delete"
+    REORDER = "reorder"
+
+
 photo_actions = action_group_factory(
     ActionGroupType.PHOTO_ACTIONS,
     default_invalidation="photos",
@@ -49,7 +60,7 @@ photo_actions = action_group_factory(
 
 @photo_actions
 class CreatePhoto(BaseTopLevelAction[CreatePhotoData]):
-    action_key = "create"
+    action_key: ClassVar[PhotoActionKey] = PhotoActionKey.CREATE
     label = "Add Photo"
     icon = ActionIcon.ADD
 
@@ -100,7 +111,7 @@ class CreatePhoto(BaseTopLevelAction[CreatePhotoData]):
 
 @photo_actions
 class ApprovePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
-    action_key = "approve"
+    action_key: ClassVar[PhotoActionKey] = PhotoActionKey.APPROVE
     label = "Approve Photo"
     icon = ActionIcon.CHECK
     target_state = PhotoApprovalState.APPROVED
@@ -143,7 +154,7 @@ class ApprovePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
 @photo_actions
 class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
-    action_key = "reject"
+    action_key: ClassVar[PhotoActionKey] = PhotoActionKey.REJECT
     label = "Reject Photo"
     icon = ActionIcon.X
     target_state = PhotoApprovalState.REJECTED
@@ -187,7 +198,7 @@ class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
 @photo_actions
 class DeletePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
-    action_key = "delete"
+    action_key: ClassVar[PhotoActionKey] = PhotoActionKey.DELETE
     label = "Delete Photo"
     icon = ActionIcon.TRASH
     confirmation_message = "Delete this photo?"
@@ -226,7 +237,7 @@ class DeletePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
 @photo_actions
 class ReorderPhoto(BaseObjectAction[ProfilePhoto, ReorderPhotoData]):
-    action_key = "reorder"
+    action_key: ClassVar[PhotoActionKey] = PhotoActionKey.REORDER
     label = "Reorder Photo"
     icon = ActionIcon.EDIT
     is_hidden = True  # mechanical drag-reorder, not a surfaced menu action

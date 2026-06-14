@@ -1,15 +1,22 @@
 from __future__ import annotations
 
 from litestar import Controller, Router, get
+from litestar.params import Parameter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.prompts.queries import (
+    fetch_authored_prompt_responses,
     fetch_onboarding_prompt_templates,
     fetch_own_profile_prompts,
     fetch_prompt_templates,
 )
-from app.domain.prompts.schemas import ProfilePrompt, PromptTemplate
+from app.domain.prompts.schemas import (
+    AuthoredPromptResponsesResponse,
+    ProfilePrompt,
+    PromptTemplate,
+)
 from app.domain.prompts.transformers import (
+    authored_response_to_dto,
     prompt_bundle_media_ids,
     row_to_profile_prompt,
     row_to_prompt_template,
@@ -53,9 +60,26 @@ class ProfilePromptsController(Controller):
         ]
 
 
+class PromptResponsesController(Controller):
+    """GET /prompt-responses/me — responses the caller authored."""
+
+    path = "/prompt-responses"
+
+    @get("/me", operation_id="getApiPromptResponsesMe")
+    async def authored_responses(
+        self,
+        user: User,
+        transaction: AsyncSession,
+        limit: int = Parameter(query="limit", default=50, ge=1, le=100),
+    ) -> AuthoredPromptResponsesResponse:
+        """The responses the caller wrote on daters' prompts (`user_id = me`), newest first."""
+        rows = await fetch_authored_prompt_responses(transaction, user.id, limit)
+        return [authored_response_to_dto(row) for row in rows]
+
+
 prompts_router = Router(
     path="",
-    route_handlers=[PromptTemplatesController, ProfilePromptsController],
+    route_handlers=[PromptTemplatesController, ProfilePromptsController, PromptResponsesController],
     tags=["prompts"],
     guards=[requires_session],
 )

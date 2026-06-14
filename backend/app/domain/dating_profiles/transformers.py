@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest
-from app.domain.discover.schemas import DiscoverProfile
+from app.domain.dating_profiles.schemas import SwipeProfile
 from app.domain.profiles.enums import Gender
 from app.platform.media.client import BaseMediaClient
 
 
 @dataclass
-class DiscoverRow:
+class SwipeRow:
     profile_id: UUID
     user_id: UUID
     chosen_name: str
@@ -26,11 +26,11 @@ class DiscoverRow:
     suggester_name: str | None
 
 
-async def row_to_discover_profile(row: DiscoverRow, media: BaseMediaClient) -> DiscoverProfile:
+async def row_to_swipe_profile(row: SwipeRow, media: BaseMediaClient) -> SwipeProfile:
     # `photos` are approved-only S3 keys (the query filters approved_at IS NOT NULL),
     # so presigning each one cannot leak an unapproved image.
     photos = [await media.presign_download(key) for key in (row.photos or [])]
-    return DiscoverProfile(
+    return SwipeProfile(
         profileId=row.profile_id,
         userId=row.user_id,
         chosenName=row.chosen_name,
@@ -41,6 +41,8 @@ async def row_to_discover_profile(row: DiscoverRow, media: BaseMediaClient) -> D
         datingStatus=row.dating_status,
         interests=row.interests,
         photos=photos,
+        # `firstPhoto` mirrors the former likes-you / wing-pool single-photo field.
+        firstPhoto=photos[0] if photos else None,
         wingNote=row.wing_note,
         suggestedBy=row.suggested_by,
         suggesterName=row.suggester_name,

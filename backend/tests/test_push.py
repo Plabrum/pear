@@ -10,11 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import generate_es256_keypair
-from app.domain.decisions.actions import RecordDirectDecision
+from app.domain.dating_profiles.actions import Like
 from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.models import Decision
-from app.domain.decisions.schemas import DirectDecisionData
 from app.domain.profiles.models import Profile
+from app.platform.actions.base import EmptyActionData
 from app.platform.actions.deps import ActionDeps
 from app.platform.auth.principal import User
 from app.platform.push.client import (
@@ -285,8 +285,8 @@ async def test_match_action_fires_push(graph: DomainGraph, db_session: AsyncSess
     await db_session.flush()
 
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    data = DirectDecisionData(recipientId=graph.dater_c.id, decision=DecisionType.APPROVED)
-    await RecordDirectDecision.execute(data, db_session, deps)
+    # dater_a likes dater_c's dating profile (the URL object) -> match forms.
+    await Like.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps)
 
     send = cast(AsyncMock, deps.push.send)
     # A match formed -> a push fired to each tokened participant.

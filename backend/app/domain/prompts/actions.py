@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from enum import StrEnum
+from typing import ClassVar
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.prompts.enums import ApprovalState
@@ -34,6 +37,18 @@ from app.platform.state_machine.roles import Role
 
 # ── Action groups ───────────────────────────────────────────────────────────────
 
+
+class ProfilePromptActionKey(StrEnum):
+    CREATE = "create"
+    DELETE = "delete"
+
+
+class PromptResponseActionKey(StrEnum):
+    CREATE = "create"
+    APPROVE = "approve"
+    DELETE = "delete"
+
+
 profile_prompt_actions = action_group_factory(
     ActionGroupType.PROFILE_PROMPT_ACTIONS,
     default_invalidation="profile_prompts",
@@ -52,7 +67,7 @@ prompt_response_actions = action_group_factory(
 
 @profile_prompt_actions
 class CreateProfilePrompt(BaseTopLevelAction[CreateProfilePromptData]):
-    action_key = "create"
+    action_key: ClassVar[ProfilePromptActionKey] = ProfilePromptActionKey.CREATE
     label = "Add Prompt"
     icon = ActionIcon.ADD
 
@@ -86,7 +101,7 @@ class CreateProfilePrompt(BaseTopLevelAction[CreateProfilePromptData]):
 
 @profile_prompt_actions
 class DeleteProfilePrompt(BaseObjectAction[ProfilePrompt, EmptyActionData]):
-    action_key = "delete"
+    action_key: ClassVar[ProfilePromptActionKey] = ProfilePromptActionKey.DELETE
     label = "Delete Prompt"
     icon = ActionIcon.TRASH
 
@@ -124,7 +139,7 @@ class DeleteProfilePrompt(BaseObjectAction[ProfilePrompt, EmptyActionData]):
 
 @prompt_response_actions
 class CreatePromptResponse(BaseTopLevelAction[CreatePromptResponseData]):
-    action_key = "create"
+    action_key: ClassVar[PromptResponseActionKey] = PromptResponseActionKey.CREATE
     label = "Add Comment"
     icon = ActionIcon.MESSAGE
 
@@ -165,7 +180,7 @@ class CreatePromptResponse(BaseTopLevelAction[CreatePromptResponseData]):
 
 @prompt_response_actions
 class ApprovePromptResponse(BaseObjectAction[PromptResponse, EmptyActionData]):
-    action_key = "approve"
+    action_key: ClassVar[PromptResponseActionKey] = PromptResponseActionKey.APPROVE
     label = "Approve Comment"
     icon = ActionIcon.CHECK
     target_state = ApprovalState.APPROVED
@@ -209,7 +224,7 @@ class ApprovePromptResponse(BaseObjectAction[PromptResponse, EmptyActionData]):
 
 @prompt_response_actions
 class DeletePromptResponse(BaseObjectAction[PromptResponse, EmptyActionData]):
-    action_key = "delete"
+    action_key: ClassVar[PromptResponseActionKey] = PromptResponseActionKey.DELETE
     label = "Delete Comment"
     icon = ActionIcon.TRASH
 

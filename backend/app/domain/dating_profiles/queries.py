@@ -23,14 +23,12 @@ from app.domain.contacts.enums import WingpersonStatus
 from app.domain.contacts.models import Contact
 from app.domain.dating_profiles.enums import DatingStatus
 from app.domain.dating_profiles.models import DatingProfile
+from app.domain.dating_profiles.transformers import SwipeRow
 from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.models import Decision
-from app.domain.discover.transformers import DiscoverRow
-from app.domain.likes_you.transformers import LikesYouRow
 from app.domain.matches.models import Match
 from app.domain.photos.models import ProfilePhoto
 from app.domain.profiles.models import Profile
-from app.domain.wing_pool.transformers import WingPoolRow
 from app.platform.media.queries import servable_key_expr
 
 # ── Shared scalar expressions ─────────────────────────────────────────────────
@@ -90,11 +88,11 @@ def build_preference_filters(
     """The shared candidate preference/relevance filters.
 
     `viewer_dp` is the *aliased* `dating_profiles` row owning the preferences (the
-    viewer's profile for discover/likes-you, the dater's profile for wing-pool) —
-    typed `Any` because `aliased(...)` yields an `AliasedClass` whose attribute
-    access SQLAlchemy resolves at runtime, not statically.
+    viewer's profile in the dater context, the dater's profile in the winger
+    context) — typed `Any` because `aliased(...)` yields an `AliasedClass` whose
+    attribute access SQLAlchemy resolves at runtime, not statically.
     `decided_actor_id` is the actor whose prior non-null decisions exclude a
-    candidate (the viewer for discover/likes-you, the dater for wing-pool).
+    candidate (the viewer in the dater context, the dater in the winger context).
 
     Filters: active + `open` candidate, same city, the interested-gender match
     (empty array = "any"), age within `[ageFrom, ageTo]`, religion preference, and
@@ -128,25 +126,69 @@ def build_preference_filters(
     return filters
 
 
-# ── discover ──────────────────────────────────────────────────────────────────
+# ── The collapsed swipe read ──────────────────────────────────────────────────
 
 
-async def fetch_discover_pool(
+async def fetch_swipe_pool(
     db: AsyncSession,
     *,
     viewer_id: UUID,
     page_size: int,
     page_offset: int,
-    filter_winger_id: UUID | None = None,
-    winger_only: bool = False,
     likes_you_only: bool = False,
-) -> list[DiscoverRow]:
-    """The dater swipe feed.
+    winger_only: bool = False,
+    filter_winger_id: UUID | None = None,
+    filter_dater_id: UUID | None = None,
+) -> list[SwipeRow]:
+    """The single parametrized swipe read on `DatingProfile`.
 
-    Candidates matching the viewer's preferences, with the pending-suggestion wing
-    note + suggester surfaced, and the optional filterWingerId / wingerOnly /
-    likesYouOnly EXISTS branches. Ordered suggestions-first then newest, paginated.
+    Replaces the former discover / likes-you / wing-pool feeds with one query +
+    filters:
+
+      * default (no context flags): the dater swipe feed for `viewer_id` — the
+        candidate pool matching the viewer's preferences, suggestions-first.
+      * `likes_you_only`: restrict to candidates whose `approved` decision targets
+        the viewer and who aren't already matched.
+      * `winger_only`: restrict to candidates with a pending winger suggestion for
+        the viewer; `filter_winger_id` narrows to a single suggesting winger.
+      * `filter_dater_id`: the winger context — scope to the DATER's preferences
+        (gated to an active wingperson by the caller), excluding the dater and the
+        viewing winger. Mutually exclusive with the dater-context flags.
+
+    Each row carries the pending-suggestion wing note + suggester surfaced via
+    correlated subqueries, the candidate's identity (joined Profile), and the
+    approved-photo array. Ordered suggestions-first then newest, paginated.
     """
+    if filter_dater_id is not None:
+        return await _fetch_winger_context(
+            db,
+            winger_id=viewer_id,
+            dater_id=filter_dater_id,
+            page_size=page_size,
+            page_offset=page_offset,
+        )
+    return await _fetch_dater_context(
+        db,
+        viewer_id=viewer_id,
+        page_size=page_size,
+        page_offset=page_offset,
+        likes_you_only=likes_you_only,
+        winger_only=winger_only,
+        filter_winger_id=filter_winger_id,
+    )
+
+
+async def _fetch_dater_context(
+    db: AsyncSession,
+    *,
+    viewer_id: UUID,
+    page_size: int,
+    page_offset: int,
+    likes_you_only: bool,
+    winger_only: bool,
+    filter_winger_id: UUID | None,
+) -> list[SwipeRow]:
+    """The dater-facing swipe pool (discover / likes-you / winger-only)."""
     vdp = aliased(DatingProfile, name="vdp")
 
     age = age_expr()
@@ -277,61 +319,26 @@ async def fetch_discover_pool(
     )
 
     rows = (await db.execute(stmt)).mappings().all()
-    return [
-        DiscoverRow(
-            profile_id=r["profile_id"],
-            user_id=r["user_id"],
-            chosen_name=r["chosen_name"],
-            gender=r["gender"],
-            age=r["age"],
-            city=r["city"],
-            bio=r["bio"],
-            dating_status=r["dating_status"],
-            interests=list(r["interests"]),
-            photos=list(r["photos"] or []),
-            wing_note=r["wing_note"],
-            suggested_by=r["suggested_by"],
-            suggester_name=r["suggester_name"],
-        )
-        for r in rows
-    ]
+    return [_row_to_swipe(r) for r in rows]
 
 
-# ── wing-pool ─────────────────────────────────────────────────────────────────
-
-
-async def is_active_wingperson(db: AsyncSession, winger_id: UUID, dater_id: UUID) -> bool:
-    """True when there is an ACTIVE contact (dater -> winger)."""
-    stmt = (
-        select(literal_column("1"))
-        .select_from(Contact)
-        .where(
-            Contact.user_id == dater_id,
-            Contact.winger_id == winger_id,
-            Contact.wingperson_status == WingpersonStatus.ACTIVE,
-        )
-        .limit(1)
-    )
-    return (await db.execute(stmt)).first() is not None
-
-
-async def fetch_wing_pool(
+async def _fetch_winger_context(
     db: AsyncSession,
     *,
     winger_id: UUID,
     dater_id: UUID,
     page_size: int,
     page_offset: int,
-) -> list[WingPoolRow]:
-    """The dater-scoped candidate pool a winger can suggest.
+) -> list[SwipeRow]:
+    """The dater-scoped candidate pool a winger can suggest from.
 
     Candidates matching the DATER's preferences, excluding the dater and the
     winger, excluding candidates the dater already decided on. Ordered newest,
-    paginated.
+    paginated. No pending-suggestion surfacing in this context.
     """
     ddp = aliased(DatingProfile, name="ddp")
     age = age_expr()
-    first_photo = first_photo_expr()
+    photos = photos_array_expr()
 
     filters = build_preference_filters(ddp, decided_actor_id=dater_id)
     filters.append(DatingProfile.user_id != dater_id)
@@ -348,7 +355,7 @@ async def fetch_wing_pool(
             DatingProfile.bio.label("bio"),
             DatingProfile.dating_status.label("dating_status"),
             DatingProfile.interests.label("interests"),
-            first_photo.label("first_photo"),
+            photos.label("photos"),
         )
         .select_from(DatingProfile)
         .join(Profile, Profile.id == DatingProfile.user_id)
@@ -360,24 +367,28 @@ async def fetch_wing_pool(
     )
 
     rows = (await db.execute(stmt)).mappings().all()
-    return [
-        WingPoolRow(
-            profile_id=r["profile_id"],
-            user_id=r["user_id"],
-            chosen_name=r["chosen_name"],
-            gender=r["gender"],
-            age=r["age"],
-            city=r["city"],
-            bio=r["bio"],
-            dating_status=r["dating_status"],
-            interests=list(r["interests"]),
-            first_photo=r["first_photo"],
-        )
-        for r in rows
-    ]
+    return [_row_to_swipe(r) for r in rows]
 
 
-# ── likes-you ─────────────────────────────────────────────────────────────────
+def _row_to_swipe(r: Any) -> SwipeRow:
+    return SwipeRow(
+        profile_id=r["profile_id"],
+        user_id=r["user_id"],
+        chosen_name=r["chosen_name"],
+        gender=r["gender"],
+        age=r["age"],
+        city=r["city"],
+        bio=r["bio"],
+        dating_status=r["dating_status"],
+        interests=list(r["interests"]),
+        photos=list(r["photos"] or []),
+        wing_note=r.get("wing_note"),
+        suggested_by=r.get("suggested_by"),
+        suggester_name=r.get("suggester_name"),
+    )
+
+
+# ── likes-you count ───────────────────────────────────────────────────────────
 
 
 def _build_likes_you_filters(
@@ -391,8 +402,8 @@ def _build_likes_you_filters(
 
     `lk.recipient_id = viewer` AND `lk.decision = approved`, the viewer's
     preference filters against the candidate, "not yet decided by viewer", and "no
-    existing match". Shared verbatim between the pool and the count. `lk` / `vdp`
-    are aliased classes (typed `Any`; resolved at runtime by SQLAlchemy).
+    existing match". `lk` / `vdp` are aliased classes (typed `Any`; resolved at
+    runtime by SQLAlchemy).
     """
     filters: list[ColumnElement[bool]] = [
         lk.recipient_id == viewer_id,
@@ -433,85 +444,8 @@ def _build_likes_you_filters(
     return filters
 
 
-async def fetch_likes_you_pool(
-    db: AsyncSession,
-    *,
-    viewer_id: UUID,
-    page_size: int,
-    page_offset: int,
-) -> list[LikesYouRow]:
-    """Profiles whose `approved` decision targets the viewer.
-
-    Still available (same preference filters, not yet matched, not yet
-    decided-by-viewer), with the optional pending winger-suggestion (note +
-    suggester) left-joined. Ordered by most-recent like, paginated.
-    """
-    lk = aliased(Decision, name="lk")
-    vdp = aliased(DatingProfile, name="vdp")
-    pending_sug = aliased(Decision, name="pending_sug")
-    suggester = aliased(Profile, name="s")
-    age = age_expr()
-    first_photo = first_photo_expr()
-
-    filters = _build_likes_you_filters(viewer_id, lk=lk, vdp=vdp, age=age)
-
-    stmt = (
-        select(
-            DatingProfile.id.label("profile_id"),
-            DatingProfile.user_id.label("user_id"),
-            Profile.chosen_name.label("chosen_name"),
-            Profile.gender.label("gender"),
-            age.label("age"),
-            DatingProfile.city.label("city"),
-            DatingProfile.bio.label("bio"),
-            DatingProfile.dating_status.label("dating_status"),
-            DatingProfile.interests.label("interests"),
-            first_photo.label("first_photo"),
-            pending_sug.note.label("wing_note"),
-            pending_sug.suggested_by.label("suggested_by"),
-            suggester.chosen_name.label("suggester_name"),
-        )
-        .select_from(lk)
-        .join(Profile, Profile.id == lk.actor_id)
-        .join(DatingProfile, DatingProfile.user_id == lk.actor_id)
-        .join(vdp, vdp.user_id == viewer_id)
-        .outerjoin(
-            pending_sug,
-            (pending_sug.actor_id == viewer_id)
-            & (pending_sug.recipient_id == lk.actor_id)
-            & (pending_sug.decision.is_(None))
-            & (pending_sug.suggested_by.is_not(None)),
-        )
-        .outerjoin(suggester, suggester.id == pending_sug.suggested_by)
-        .where(*filters)
-        .order_by(desc(lk.created_at))
-        .limit(page_size)
-        .offset(page_offset)
-    )
-
-    rows = (await db.execute(stmt)).mappings().all()
-    return [
-        LikesYouRow(
-            profile_id=r["profile_id"],
-            user_id=r["user_id"],
-            chosen_name=r["chosen_name"],
-            gender=r["gender"],
-            age=r["age"],
-            city=r["city"],
-            bio=r["bio"],
-            dating_status=r["dating_status"],
-            interests=list(r["interests"]),
-            first_photo=r["first_photo"],
-            wing_note=r["wing_note"],
-            suggested_by=r["suggested_by"],
-            suggester_name=r["suggester_name"],
-        )
-        for r in rows
-    ]
-
-
 async def fetch_likes_you_count(db: AsyncSession, viewer_id: UUID) -> int:
-    """Count of the same likes-you pool."""
+    """Count of the same likes-you pool surfaced by `fetch_swipe_pool(likesYouOnly)`."""
     lk = aliased(Decision, name="lk")
     vdp = aliased(DatingProfile, name="vdp")
     age = age_expr()
@@ -528,3 +462,21 @@ async def fetch_likes_you_count(db: AsyncSession, viewer_id: UUID) -> int:
     )
     count_stmt = select(func.count()).select_from(core.subquery())
     return (await db.execute(count_stmt)).scalar_one()
+
+
+# ── Authorization lookup (winger context gate) ────────────────────────────────
+
+
+async def is_active_wingperson(db: AsyncSession, winger_id: UUID, dater_id: UUID) -> bool:
+    """True when there is an ACTIVE contact (dater -> winger)."""
+    stmt = (
+        select(literal_column("1"))
+        .select_from(Contact)
+        .where(
+            Contact.user_id == dater_id,
+            Contact.winger_id == winger_id,
+            Contact.wingperson_status == WingpersonStatus.ACTIVE,
+        )
+        .limit(1)
+    )
+    return (await db.execute(stmt)).first() is not None

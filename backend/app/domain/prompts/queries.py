@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import asc, func, or_, select
+from sqlalchemy import asc, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -95,6 +97,72 @@ async def fetch_profile_prompt_with_question(
 
 
 # ── Prompt responses ─────────────────────────────────────────────────────────
+
+
+@dataclass
+class AuthoredResponseRow:
+    """A response the caller authored, with the prompt's question + owning dater."""
+
+    id: UUID
+    dater_id: UUID
+    dater_name: str | None
+    prompt_question: str
+    message: str
+    is_approved: bool
+    is_rejected: bool
+    created_at: datetime | None
+
+
+async def fetch_authored_prompt_responses(db: AsyncSession, author_id: UUID, limit: int) -> list[AuthoredResponseRow]:
+    """Responses the caller authored (`user_id = me`) + their acceptance status, newest first.
+
+    Joins each response's prompt to its template (the question) and to the owning
+    dater's profile (the dater's name).
+    """
+    rows = (
+        await db.execute(
+            select(
+                PromptResponse.id,
+                DatingProfile.user_id,
+                Profile.chosen_name,
+                PromptTemplate.question,
+                PromptResponse.message,
+                PromptResponse.is_approved,
+                PromptResponse.is_rejected,
+                PromptResponse.created_at,
+            )
+            .join(ProfilePrompt, ProfilePrompt.id == PromptResponse.profile_prompt_id)
+            .join(PromptTemplate, PromptTemplate.id == ProfilePrompt.prompt_template_id)
+            .join(DatingProfile, DatingProfile.id == ProfilePrompt.dating_profile_id)
+            .join(Profile, Profile.id == DatingProfile.user_id)
+            .where(PromptResponse.user_id == author_id)
+            .order_by(desc(PromptResponse.created_at))
+            .limit(limit)
+        )
+    ).all()
+
+    return [
+        AuthoredResponseRow(
+            id=response_id,
+            dater_id=dater_id,
+            dater_name=dater_name,
+            prompt_question=prompt_question,
+            message=message,
+            is_approved=is_approved,
+            is_rejected=is_rejected,
+            created_at=created_at,
+        )
+        for (
+            response_id,
+            dater_id,
+            dater_name,
+            prompt_question,
+            message,
+            is_approved,
+            is_rejected,
+            created_at,
+        ) in rows
+    ]
 
 
 async def fetch_profile_prompt_owner(db: AsyncSession, profile_prompt_id: UUID) -> UUID | None:

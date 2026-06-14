@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, and_, desc, select, text
+from sqlalchemy import Row, and_, desc, exists, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -12,6 +12,7 @@ from app.domain.contacts.enums import WingpersonStatus
 from app.domain.contacts.models import Contact
 from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.models import Decision
+from app.domain.decisions.transformers import SuggestionRow
 from app.domain.matches.models import Match
 from app.domain.profiles.models import Profile
 
@@ -47,38 +48,6 @@ async def upsert_direct_decision(
     else:
         db.add(Decision(actor_id=actor_id, recipient_id=recipient_id, decision=decision))
     await db.flush()
-
-
-async def act_on_pending_suggestion(
-    db: AsyncSession,
-    actor_id: UUID,
-    recipient_id: UUID,
-    decision: DecisionType,
-) -> bool:
-    """Approve/decline a winger's pending suggestion.
-
-    Constrained to rows the caller owns (actor_id) AND where `decision IS NULL`,
-    so a finalised decision can't be overwritten through this path. Returns True
-    when a pending row was found and updated.
-    """
-    row = (
-        await db.execute(
-            select(Decision)
-            .where(
-                and_(
-                    Decision.actor_id == actor_id,
-                    Decision.recipient_id == recipient_id,
-                    Decision.decision.is_(None),
-                )
-            )
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    if row is None:
-        return False
-    row.decision = decision
-    await db.flush()
-    return True
 
 
 async def insert_wing_suggestion(
@@ -273,3 +242,78 @@ async def fetch_pending_suggestions(
         )
     ).all()
     return rows
+
+
+# ── Suggestions I made as a winger (the people-activity read) ──────────────────
+
+
+async def fetch_my_suggestions(db: AsyncSession, winger_id: UUID, limit: int) -> list[SuggestionRow]:
+    """Cards the winger suggested + whether each became a match, newest first.
+
+    Every decision row the winger authored (`suggested_by = winger_id`), joined to
+    the dater (actor) and recipient profile names, with a correlated EXISTS that
+    reports whether a match now joins the actor and recipient (in either id
+    ordering).
+    """
+    dater = aliased(Profile)
+    recipient = aliased(Profile)
+
+    match_exists_expr = exists(
+        select(Match.id).where(
+            or_(
+                and_(
+                    Match.user_a_id == Decision.actor_id,
+                    Match.user_b_id == Decision.recipient_id,
+                ),
+                and_(
+                    Match.user_a_id == Decision.recipient_id,
+                    Match.user_b_id == Decision.actor_id,
+                ),
+            )
+        )
+    )
+
+    rows = (
+        await db.execute(
+            select(
+                Decision.id,
+                Decision.decision,
+                match_exists_expr,
+                Decision.actor_id,
+                dater.chosen_name,
+                recipient.chosen_name,
+                Decision.created_at,
+            )
+            .join(dater, dater.id == Decision.actor_id)
+            .join(recipient, recipient.id == Decision.recipient_id)
+            .where(
+                and_(
+                    Decision.suggested_by.is_not(None),
+                    Decision.suggested_by == winger_id,
+                )
+            )
+            .order_by(desc(Decision.created_at))
+            .limit(limit)
+        )
+    ).all()
+
+    return [
+        SuggestionRow(
+            id=decision_id,
+            decision=decision,
+            has_match=bool(has_match),
+            dater_id=dater_id,
+            dater_name=dater_name,
+            recipient_name=recipient_name,
+            created_at=created_at,
+        )
+        for (
+            decision_id,
+            decision,
+            has_match,
+            dater_id,
+            dater_name,
+            recipient_name,
+            created_at,
+        ) in rows
+    ]
