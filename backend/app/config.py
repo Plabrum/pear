@@ -97,15 +97,6 @@ class Config:
     # Refresh token lifetime (opaque, rotating, server-side stored). Default 30d.
     REFRESH_TOKEN_TTL_SECONDS: int = int(os.getenv("REFRESH_TOKEN_TTL_SECONDS", str(60 * 60 * 24 * 30)))
 
-    # ─── Twilio (phone OTP) ────────────────────────────────────────────────────
-    # In local/testing these are unused — `LocalOtpClient` is selected instead and
-    # accepts a fixed dev code (`DEV_OTP_CODE`).
-    TWILIO_ACCOUNT_SID: str = os.getenv("TWILIO_ACCOUNT_SID", "")
-    TWILIO_AUTH_TOKEN: str = os.getenv("TWILIO_AUTH_TOKEN", "")
-    TWILIO_VERIFY_SERVICE_SID: str = os.getenv("TWILIO_VERIFY_SERVICE_SID", "")
-    # Fixed code the LocalOtpClient accepts for any phone in local/testing.
-    DEV_OTP_CODE: str = os.getenv("DEV_OTP_CODE", "000000")
-
     # ─── Apple Sign-In ─────────────────────────────────────────────────────────
     # Service/app id — the `aud` we validate on Apple identity tokens.
     APPLE_CLIENT_ID: str = os.getenv("APPLE_CLIENT_ID", "")

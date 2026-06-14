@@ -59,12 +59,10 @@ __all__ = ["BaseDBModel", "create_app"]
 
 # Unauthenticated /auth/* routes (the login-method + refresh endpoints). These
 # must NOT be rejected by the ES256 middleware for lacking a bearer token. New
-# public paths are appended here (e.g. /auth/otp/start). Note /auth/me and
+# public paths are appended here (e.g. /auth/apple). Note /auth/me and
 # /auth/logout are intentionally ABSENT — they require a token.
 AUTH_PUBLIC_PATHS = [
     "^/auth/refresh$",
-    "^/auth/otp/start$",
-    "^/auth/otp/check$",
     "^/auth/apple$",
     "^/auth/magic-link/request$",
     "^/auth/magic-link/verify$",

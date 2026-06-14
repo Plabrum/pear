@@ -189,141 +189,6 @@
         "deprecated": false
       }
     },
-    "/auth/otp/start": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "OtpStart",
-        "operationId": "AuthOtpStartOtpStart",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OtpStartIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Request fulfilled, nothing follows",
-            "headers": {}
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "type": [
-                        "null",
-                        "object",
-                        "array"
-                      ]
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "examples": [
-                    {
-                      "status_code": 400,
-                      "detail": "Bad Request",
-                      "extra": {}
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
-    "/auth/otp/check": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "OtpCheck",
-        "operationId": "AuthOtpCheckOtpCheck",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OtpCheckIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SessionOut"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "type": [
-                        "null",
-                        "object",
-                        "array"
-                      ]
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "examples": [
-                    {
-                      "status_code": 400,
-                      "detail": "Bad Request",
-                      "extra": {}
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
     "/auth/apple": {
       "post": {
         "tags": [
@@ -1072,29 +937,6 @@
         "deprecated": false
       }
     },
-    "/api/profiles/me": {
-      "get": {
-        "tags": [
-          "profiles"
-        ],
-        "summary": "GetOwnProfile",
-        "operationId": "getApiProfilesMe",
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
     "/api/profiles/me/avatar-upload-url": {
       "post": {
         "tags": [
@@ -1158,6 +1000,29 @@
                       "extra": {}
                     }
                   ]
+                }
+              }
+            }
+          }
+        },
+        "deprecated": false
+      }
+    },
+    "/api/profiles/me": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "GetOwnProfile",
+        "operationId": "getApiProfilesMe",
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
                 }
               }
             }
@@ -2632,6 +2497,42 @@
         ],
         "title": "ApprovePromptResponseAction"
       },
+      "AvatarUploadUrlData": {
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string",
+            "default": "image/jpeg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename"
+        ],
+        "title": "AvatarUploadUrlData"
+      },
+      "AvatarUploadUrlResponse": {
+        "properties": {
+          "uploadUrl": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "publicUrl": {
+            "type": "string"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "publicUrl",
+          "uploadUrl"
+        ],
+        "title": "AvatarUploadUrlResponse"
+      },
       "City": {
         "type": "string",
         "enum": [
@@ -3862,34 +3763,6 @@
         ],
         "title": "MessageSender"
       },
-      "OtpCheckIn": {
-        "properties": {
-          "phone": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "code",
-          "phone"
-        ],
-        "title": "OtpCheckIn"
-      },
-      "OtpStartIn": {
-        "properties": {
-          "phone": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "phone"
-        ],
-        "title": "OtpStartIn"
-      },
       "OwnDatingProfile": {
         "properties": {
           "id": {
@@ -4406,42 +4279,6 @@
           "uploadUrl"
         ],
         "title": "PhotoUploadUrlResponse"
-      },
-      "AvatarUploadUrlData": {
-        "properties": {
-          "filename": {
-            "type": "string"
-          },
-          "contentType": {
-            "type": "string",
-            "default": "image/jpeg"
-          }
-        },
-        "type": "object",
-        "required": [
-          "filename"
-        ],
-        "title": "AvatarUploadUrlData"
-      },
-      "AvatarUploadUrlResponse": {
-        "properties": {
-          "uploadUrl": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "publicUrl": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "publicUrl",
-          "uploadUrl"
-        ],
-        "title": "AvatarUploadUrlResponse"
       },
       "Profile": {
         "properties": {

@@ -139,7 +139,7 @@ class LocalMediaClient(BaseMediaClient):
 
 
 def build_media_client(config: Config) -> BaseMediaClient:
-    """Local fake in local/dev/testing; real S3 otherwise (mirrors build_otp_client)."""
+    """Local fake in local/dev/testing; real S3 otherwise (mirrors build_apple_verifier)."""
     if config.ENV in {"development", "local", "testing"}:
         return LocalMediaClient(config)
     return S3Client(config)

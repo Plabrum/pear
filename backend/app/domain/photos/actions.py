@@ -49,7 +49,7 @@ photo_actions = action_group_factory(
 
 @photo_actions
 class CreatePhoto(BaseTopLevelAction[CreatePhotoData]):
-    action_key = "create"  # type: ignore[assignment]
+    action_key = "create"
     label = "Add Photo"
     icon = ActionIcon.ADD
 
@@ -100,7 +100,7 @@ class CreatePhoto(BaseTopLevelAction[CreatePhotoData]):
 
 @photo_actions
 class ApprovePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
-    action_key = "approve"  # type: ignore[assignment]
+    action_key = "approve"
     label = "Approve Photo"
     icon = ActionIcon.CHECK
     target_state = PhotoApprovalState.APPROVED
@@ -143,7 +143,7 @@ class ApprovePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
 @photo_actions
 class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
-    action_key = "reject"  # type: ignore[assignment]
+    action_key = "reject"
     label = "Reject Photo"
     icon = ActionIcon.X
     target_state = PhotoApprovalState.REJECTED
@@ -193,7 +193,7 @@ class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
 @photo_actions
 class DeletePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
-    action_key = "delete"  # type: ignore[assignment]
+    action_key = "delete"
     label = "Delete Photo"
     icon = ActionIcon.TRASH
     confirmation_message = "Delete this photo?"
@@ -237,7 +237,7 @@ class DeletePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
 @photo_actions
 class ReorderPhoto(BaseObjectAction[ProfilePhoto, ReorderPhotoData]):
-    action_key = "reorder"  # type: ignore[assignment]
+    action_key = "reorder"
     label = "Reorder Photo"
     icon = ActionIcon.EDIT
     is_hidden = True  # mechanical drag-reorder, not a surfaced menu action
