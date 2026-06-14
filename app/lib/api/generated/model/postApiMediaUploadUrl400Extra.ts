@@ -5,8 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface AvatarUploadUrlResponse {
-  uploadUrl: string;
-  key: string;
-  publicUrl: string;
-}
+/**
+ * @nullable
+ */
+export type PostApiMediaUploadUrl400Extra = { [key: string]: unknown } | unknown[] | null;

@@ -31,7 +31,7 @@ _PROFILE_FIELD_MAP = {
     "gender": "gender",
     "role": "role",
     "pushToken": "push_token",
-    "avatarUrl": "avatar_url",
+    "avatarMediaId": "avatar_media_id",
 }
 
 _DATING_PROFILE_FIELD_MAP = {

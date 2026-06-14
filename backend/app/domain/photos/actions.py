@@ -70,7 +70,7 @@ class CreatePhoto(BaseTopLevelAction[CreatePhotoData]):
 
         photo = ProfilePhoto(
             dating_profile_id=data.datingProfileId,
-            storage_url=data.storageUrl,
+            media_id=data.mediaId,
             display_order=data.displayOrder,
             suggester_id=None if is_owner else deps.user.id,
             # Self-uploads are auto-approved; winger suggestions start pending.
@@ -166,8 +166,6 @@ class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
 
         # The machine's RejectedState.on_enter sets rejected_at. We never assign the
         # timestamp column directly.
-        # Capture the S3 key before the transition so we can delete the bytes after.
-        storage_key = obj.storage_url
         await deps.state_machine_service.transition(
             photo_approval_machine,
             obj,
@@ -175,13 +173,9 @@ class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
             actor=deps.user,
         )
         await transaction.flush()
-        # The rejection ROW stays (it feeds the winger-activity rejection feed), but
-        # the image bytes are unwanted — delete the S3 object. Log-and-swallow: a
-        # failed delete leaks one object, never a broken DB reference. `media` is
-        # always injected on the request path; the None-guard only covers unit tests
-        # that build ActionDeps without it.
-        if deps.media is not None:
-            await deps.media.delete(storage_key)
+        # The rejection ROW stays (it feeds the winger-activity rejection feed). The
+        # underlying bytes belong to the platform Media row, whose deletion is owned
+        # by the media domain (DELETE /media/{id}) — this domain no longer touches storage.
         return ActionExecutionResponse(
             message="Photo rejected",
             invalidate_queries=["photos"],
@@ -217,15 +211,10 @@ class DeletePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
         if owner_id != deps.user.id and obj.suggester_id != deps.user.id:
             raise PhotoNotFoundError()
 
-        storage_key = obj.storage_url
         await transaction.delete(obj)
         await transaction.flush()
-        # Remove the S3 object after the row is gone.
-        # Log-and-swallow inside `media.delete`: a leaked object is harmless. `media`
-        # is always injected on the request path; the None-guard only covers unit
-        # tests that build ActionDeps without it.
-        if deps.media is not None:
-            await deps.media.delete(storage_key)
+        # Only the photo link is removed here; the platform Media row (the bytes) is
+        # deleted via the media domain's DELETE /media/{id}, which owns storage cleanup.
         return ActionExecutionResponse(
             message="Photo deleted",
             invalidate_queries=["photos"],

@@ -5,7 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface PhotoUploadUrlResponse {
-  uploadUrl: string;
-  key: string;
-}
+/**
+ * @nullable
+ */
+export type GetApiMediaById400Extra = { [key: string]: unknown } | unknown[] | null;

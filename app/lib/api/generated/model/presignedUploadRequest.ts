@@ -5,8 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface PhotoUploadUrlData {
-  datingProfileId: string;
-  filename: string;
+export interface PresignedUploadRequest {
+  fileName: string;
   contentType?: string;
 }
