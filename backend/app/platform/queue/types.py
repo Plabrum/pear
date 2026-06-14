@@ -1,5 +1,3 @@
-"""Typed AppContext for SAQ tasks."""
-
 from typing import Required
 
 from saq.queue import Queue

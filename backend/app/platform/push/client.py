@@ -1,27 +1,3 @@
-"""Push clients — direct APNs (token auth + HTTP/2) and a local no-op.
-
-Pear is iOS-only (`com.plabrum.wingmate`, only iOS EAS profiles), so APNs is the
-only target — no FCM. We talk **straight to Apple**, dropping the Expo Push relay:
-
-  * Auth is a short-lived **ES256 JWT** signed with the team's `.p8` key — header
-    ``{ alg: "ES256", kid: APNS_KEY_ID }``, payload ``{ iss: APNS_TEAM_ID, iat }``.
-    APNs rejects provider tokens older than an hour, so we sign once and **cache**
-    the JWT (see ``APNsJWTSigner``); we never re-sign per send.
-  * Delivery is ``POST https://{host}/3/device/{token}`` over **HTTP/2** with the
-    ``apns-topic`` (bundle id), ``apns-push-type: alert``, ``apns-priority: 10``
-    headers and an ``aps`` alert body.
-
-Sandbox vs production host is chosen by config (`APNS_HOST`): dev-client builds
-mint sandbox tokens (→ sandbox host), TestFlight / App Store builds mint
-production tokens (→ production host). Local/test selects ``LocalPushClient``,
-which logs instead of delivering.
-
-Delivery is **log-and-swallow**: a push failure must never roll back the
-user-facing transaction. The one signal we act on is APNs ``410 Unregistered``
-(the app was deleted) — surfaced via ``PushSendResult.unregistered`` so the caller
-can reap the dead ``profiles.push_token``.
-"""
-
 from __future__ import annotations
 
 import json

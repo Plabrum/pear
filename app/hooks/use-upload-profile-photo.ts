@@ -5,7 +5,7 @@ import { addPhoto, getPhotoUploadUrl } from '@/lib/api/actions';
 
 const CONTENT_TYPE = 'image/jpeg';
 
-// Unified profile-photo upload flow (Phase 6 storage — S3 presigned PUT).
+// Unified profile-photo upload flow (S3 presigned PUT).
 // Asks the API for a presigned upload URL (the server picks the storage key —
 // owner for self-uploads, dater folder for wingperson suggestions — and gates
 // the write), `PUT`s the resized JPEG bytes straight to S3, then writes the

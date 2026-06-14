@@ -1,16 +1,3 @@
-"""Read endpoint for the discover domain (READS ONLY).
-
-Ported from `supabase/functions/api/domains/discover/route.ts` (GET /discover).
-This feed is query-string-driven (not a list/detail-by-id resource), so it is an
-explicit `@get` handler on a Controller rather than the declarative
-`make_crud_controller`. The handler takes the RLS-scoped `transaction` and the
-authenticated `user`, runs the ported `fetch_discover_pool`, and maps rows ->
-camelCase structs. No mutations live here (there are none for this domain).
-
-`operation_id="getApiDiscover"` keeps the Orval-generated hook name stable across
-the Hono -> Litestar cutover.
-"""
-
 from __future__ import annotations
 
 from uuid import UUID

@@ -1,22 +1,3 @@
-"""S3 key helpers + presign authorization for the photos / avatar flow (Phase 6).
-
-The Storage-RLS "own folder" intent maps to an S3 key prefix: every object lives
-under the OWNER's id (`<ownerId>/...`). The presign routes authorize the caller,
-then mint a key here — so the *shape* of the key (and therefore which folder is
-written) is centralized, not duplicated across routes.
-
-Keys (never user-controlled paths):
-  * profile photo — `<datingProfileOwnerId>/<uuid>.<ext>`
-  * avatar        — `avatars/<userId>/<uuid>.<ext>`  (public-read prefix)
-
-Only the file *extension* is taken from the client's filename (sanitized); the rest
-is server-generated, so a client can never traverse into another user's folder.
-
-`presign_photo_upload` / `presign_avatar_upload` carry the full authorize-then-mint
-flow (reimplementing the Storage-RLS write check at the endpoint layer) so the route
-handlers stay thin and the logic is unit-testable without spinning up a controller.
-"""
-
 from __future__ import annotations
 
 import uuid
@@ -36,16 +17,15 @@ from app.domain.photos.schemas import (
 from app.platform.media.client import BaseMediaClient
 
 # Extensions we accept for an image upload. Anything else falls back to jpg (the
-# client resizes to JPEG before upload anyway — see the migration doc).
+# client resizes to JPEG before upload anyway).
 _ALLOWED_EXTS = {"jpg", "jpeg", "png", "webp", "heic", "heif"}
 
 
 def ext_from_filename(filename: str) -> str:
     """The lowercased extension after the last dot, restricted to image types.
 
-    Matches Hono's parse (part after the last dot, else 'jpg') but additionally
-    allowlists the result so a hostile filename can't smuggle an arbitrary suffix
-    into the key.
+    Takes the part after the last dot (else 'jpg') and allowlists the result so a
+    hostile filename can't smuggle an arbitrary suffix into the key.
     """
     dot = filename.rfind(".")
     if 0 < dot < len(filename) - 1:

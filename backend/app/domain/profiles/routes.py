@@ -1,27 +1,3 @@
-"""Read endpoints for the profiles domain (READS ONLY).
-
-Ported from the GET handlers in `supabase/functions/api/domains/profiles/route.ts`.
-All mutations live in `actions.py`.
-
-This domain's reads are custom-shaped — "self" singletons (`/profiles/me`,
-`/dating-profiles/me`) and a public-by-user-id detail (`/profiles/{userId}`) — so
-they are explicit `@get` handlers on a `Controller` rather than the declarative
-`make_crud_controller` (which assumes list + detail-by-row-id). Each handler takes
-the injected RLS-scoped `transaction` and the authenticated `user`; RLS enforces
-access (e.g. the public profile is gated by the profiles SELECT policy), and the
-transformers map ORM rows -> camelCase structs.
-
-For a domain whose reads ARE list/detail-shaped (a parent-filtered collection of
-rows keyed by `id`), the pattern is instead::
-
-    config = CRUDConfig(model=Foo, to_list_item=_to_list_item, to_detail=_to_detail,
-                        scope="user", filterable_columns={"parent_id"})
-    FooController = make_crud_controller("", config)
-
-with `_to_list_item(obj, user)` / `_to_detail(obj, user)` transformers. See the
-returned interface notes for the copyable shape.
-"""
-
 from __future__ import annotations
 
 from uuid import UUID

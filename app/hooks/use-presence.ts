@@ -4,9 +4,8 @@ import { wsClient } from '@/lib/ws-client';
 /**
  * Tracks whether `otherUserId` is currently online.
  *
- * Phase 6b: realtime moved from supabase-js Presence to our `/ws` endpoint.
- * Simply connecting the shared socket marks us online server-side (no manual
- * `track()`); to read the peer's green dot we subscribe to the per-pair
+ * Simply connecting the shared `/ws` socket marks us online server-side (no
+ * manual `track()`); to read the peer's green dot we subscribe to the per-pair
  * presence channel and consume the `online` boolean from incoming frames.
  *
  * The useEffect is acceptable — a mount-only guard for a genuine external

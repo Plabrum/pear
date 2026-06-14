@@ -1,27 +1,3 @@
-"""Tests for the ported `decisions` + `matches` domains.
-
-The Hono `decisions` domain shipped no `*.test.ts`; `matches` shipped a route test
-and a transformers test. These pytest cases preserve the contract the port must
-keep, and add the key behaviour this slice carries — the mutual-approve -> match
-side-effect (the legacy `create_match_if_mutual` trigger):
-
-  decisions reads:
-    * fetch_pending_suggestions / row_to_pending_suggestion -> /decisions/pending-suggestions
-  decisions actions (writes):
-    * RecordDirectDecision  — upsert; mutual approve creates a match + (stub) push.
-    * ActOnSuggestion       — act on a pending winger suggestion; 404 when none.
-    * CreateSuggestion      — winger creates a suggestion; 403 gate denial when not
-                              an active wingperson; 400 self-suggest.
-  matches reads:
-    * fetch_matches / row_to_match            -> /matches
-    * fetch_match_other_user_id + wing note + prompts -> /matches/{matchId}/sheet
-  matches transformers (the ported transformers.test.ts cases).
-
-Reads/seeding run under the system-mode `db_session` (RLS is covered separately by
-tests/test_rls.py). Actions are driven directly with a hand-built `ActionDeps`,
-mirroring tests/test_profiles.py.
-"""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -358,7 +334,7 @@ async def test_match_sheet_other_user_id_not_participant(graph: DomainGraph, db_
     assert await fetch_match_other_user_id(db_session, graph.dater_c.id, graph.match.id) is None
 
 
-# ── matches transformers (ported from transformers.test.ts) ──────────────────
+# ── matches transformers ─────────────────────────────────────────────────────
 
 
 _BASE_MATCH_ROW = MatchRow(

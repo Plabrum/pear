@@ -1,13 +1,3 @@
-"""snake_case query rows -> camelCase msgspec structs for the matches domain.
-
-Ported from `supabase/functions/api/domains/matches/transformers.ts`. The matches
-list and sheet are aggregate reads (the "other user" summary is assembled from the
-match + the other profile + their dating profile + first photo), so the row inputs
-here are plain tuples/dataclasses produced by `queries.py` rather than single ORM
-objects. Datetime columns render as ISO-8601 strings to match the Postgres
-`timestamptz`->JSON contract the mobile app already consumes.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

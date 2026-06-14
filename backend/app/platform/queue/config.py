@@ -1,9 +1,3 @@
-"""SAQ queue configuration.
-
-Wires up the queue startup hook, auto-discovers task modules, and builds the
-QueueConfig list consumed by SAQPlugin in factory.py.
-"""
-
 import logging
 from datetime import UTC, datetime
 from typing import cast

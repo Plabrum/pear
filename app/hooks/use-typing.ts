@@ -9,11 +9,9 @@ const CLEAR_AFTER_MS = 3000;
  * Returns whether the other participant is currently typing and a `notifyTyping`
  * function to call on each composer keystroke (internally throttled).
  *
- * Phase 6b: realtime moved from a supabase-js broadcast channel to our `/ws`
- * endpoint. The server stamps the typing frame with `userId` + `ts`; incoming
- * frames carry `payload.userId`/`payload.ts` (the camelCased successor to the
- * old `{ user_id, ts }`). The shared socket does not echo our own typing, so
- * the self-filter is a defensive belt-and-braces guard.
+ * The server stamps the typing frame with `userId` + `ts`; incoming frames carry
+ * `payload.userId`/`payload.ts`. The shared socket does not echo our own typing,
+ * so the self-filter is a defensive belt-and-braces guard.
  */
 export function useTyping(
   otherUserId: string | null,

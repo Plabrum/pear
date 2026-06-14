@@ -1,12 +1,3 @@
-"""Query rows -> camelCase msgspec structs for the contacts domain.
-
-Ported from `supabase/functions/api/domains/contacts/transformers.ts`. The Hono
-transformers map Drizzle rows (snake_case) onto the Zod response shapes (camelCase);
-here we map plain row dataclasses (assembled in `queries.py`) onto the msgspec
-structs. `created_at` (a Postgres `timestamptz`) is rendered as an ISO-8601 string
-to match the JSON contract the mobile app already consumes.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -32,7 +23,7 @@ def _iso(value: datetime | None) -> str:
 
 
 def _avatar_url(key: str | None, media: BaseMediaClient) -> str | None:
-    """Avatar keys (Phase 6) resolve to a public-read URL (no presign needed)."""
+    """Avatar keys resolve to a public-read URL (no presign needed)."""
     return media.public_url(key) if key else None
 
 

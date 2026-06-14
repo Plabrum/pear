@@ -1,19 +1,3 @@
-"""Tests for the ported `likes-you` domain.
-
-The original Hono domain shipped no `*.test.ts`, so these cover the relevance-filter
-contract the port must preserve (these are *relevance* filters; RLS access is
-covered by tests/test_rls.py):
-  * fetch_likes_you_pool — profiles whose `approved` decision targets the viewer,
-    still available: same preference filters, not yet matched, not yet
-    decided-by-viewer.
-  * the match exclusion (the graph's matched liker is hidden) — the key denial.
-  * the decided-by-viewer exclusion.
-  * fetch_likes_you_count — count of the same pool.
-  * row_to_likes_you_profile — snake->camel incl. the optional pending suggestion.
-
-Reads run against the seeded `graph` under the system-mode `db_session`.
-"""
-
 from __future__ import annotations
 
 from datetime import date

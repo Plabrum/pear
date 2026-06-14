@@ -1,24 +1,3 @@
-"""Tests for the ported `discover` domain.
-
-The original Hono domain shipped `route.test.ts` (handler-level: status + the
-snake->camel mapping of wing note / suggester). That maps onto the Litestar port's
-query+transformer path, which is what we exercise here against the seeded `graph`
-under the system-mode `db_session` (RLS is covered separately by tests/test_rls.py).
-
-Coverage:
-  * fetch_discover_pool returns the viewer's preference-matched candidates,
-    suggestions-first, with the wing note + suggester surfaced (the Hono
-    "maps wing note and suggester when present" assertion).
-  * row_to_discover_profile maps snake_case -> camelCase + enum .value wire form.
-  * the likesYouOnly / wingerOnly EXISTS branches narrow the pool.
-  * the age filter and the already-decided exclusion drop candidates.
-
-Age note: the `graph` fixture seeds ages via a process-global faker whose state
-advances with every call, so a candidate's exact age depends on test-selection
-order. To keep these deterministic, age-sensitive tests pin the relevant DOBs and
-widen the viewer's preferred range first (`_normalize_ages`).
-"""
-
 from __future__ import annotations
 
 from datetime import date

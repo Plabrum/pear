@@ -1,24 +1,3 @@
-"""Media storage clients — S3 (prod) and a local fake (dev/test).
-
-Replaces Supabase Storage with S3. The old Hono flow minted a Supabase signed
-*upload token* the client fed to `supabase-js uploadToSignedUrl(path, token, body)`,
-and served reads as public/signed Supabase URLs. Here:
-
-  * **Uploads** are **presigned PUT URLs**: the client does a raw
-    `fetch(uploadUrl, { method: 'PUT', body, headers: { 'Content-Type': … } })`.
-    Image bytes never transit the API box (important on a small instance).
-  * **Private reads** (profile photos — approval/visibility-gated) are **short-lived
-    presigned GET URLs**, issued by the route *only when* the caller is allowed to
-    see the photo. The stored `storage_url` column holds the S3 **key**
-    (`<ownerId>/<uuid>.<ext>`), not a URL; the read path resolves it to a URL.
-  * **Avatars** are **public-read**: `avatar_url` stores the key, resolved to a
-    stable public URL (CloudFront / public bucket endpoint). No presign needed.
-
-`BaseMediaClient` is the contract every caller depends on. `S3Client` is aioboto3
-backed; `LocalMediaClient` returns deterministic fake URLs so tests need no AWS.
-Select with `build_media_client(config)` (ENV switch, like `build_otp_client`).
-"""
-
 from __future__ import annotations
 
 import logging
@@ -48,8 +27,8 @@ class PresignedUpload:
     key: str
 
 
-# Reads default to image/jpeg (the client resizes to JPEG before upload — see the
-# migration doc: expo-image-manipulator, max 1200px / q0.8 / JPEG).
+# Reads default to image/jpeg (the client resizes to JPEG before upload —
+# expo-image-manipulator, max 1200px / q0.8 / JPEG).
 DEFAULT_CONTENT_TYPE = "image/jpeg"
 
 
@@ -74,7 +53,7 @@ class BaseMediaClient(ABC):
     @abstractmethod
     async def delete(self, key: str) -> None:
         """Delete an object. Log-and-swallow: a failed delete leaks one object,
-        never a broken DB reference (mirrors Hono's `removeProfilePhoto`)."""
+        never a broken DB reference."""
 
 
 class S3Client(BaseMediaClient):

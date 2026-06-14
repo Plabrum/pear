@@ -1,25 +1,3 @@
-"""PushService — the seam every action calls as ``deps.push.send(token, title, body)``.
-
-This is the contract the actions layer has depended on since Phase 2; Phase 6 fills
-in the body. It wraps a request-scoped push client (direct APNs in prod, a logging
-no-op in dev/test — see ``client.py``) and keeps the call sites unchanged.
-
-Two invariants from the migration doc:
-
-  * **Log-and-swallow.** A push failure must NEVER roll back the user-facing
-    transaction. The client already swallows transport/HTTP errors; this service
-    never re-raises.
-  * **Dead-token reaping.** On APNs ``410 Unregistered`` the recipient's
-    ``profiles.push_token`` is nulled. That is a cross-user write the request's
-    RLS session cannot perform, so the service enqueues the SYSTEM-mode
-    ``reap_push_token`` task (fired after the request commits, via
-    ``dispatch_task``'s after-commit hook) rather than writing inline.
-
-Fan-out / broadcast (one message → many recipients) does NOT go through this
-per-send path — actions enqueue the ``send_push`` task directly so the request is
-not blocked (see ``tasks.py``).
-"""
-
 from __future__ import annotations
 
 import logging

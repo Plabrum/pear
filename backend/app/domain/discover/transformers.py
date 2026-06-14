@@ -1,11 +1,3 @@
-"""Row dataclass + snake_case -> camelCase mapper for the discover feed.
-
-Ported from `supabase/functions/api/domains/discover/transformers.ts`. The query
-in `queries.py` assembles `DiscoverRow` (snake_case, mirroring the Drizzle row
-shape); `row_to_discover_profile` maps it onto the camelCase `DiscoverProfile`
-struct the mobile app consumes.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

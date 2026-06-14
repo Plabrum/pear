@@ -1,28 +1,3 @@
-"""Channel naming + subscribe-time authorization (RLS-equivalent).
-
-The channel NAMES reproduce the Supabase-era client channel strings byte-for-byte so
-the client only changes transport, not its channel identity:
-
-  * messages    -> `messages:match:<matchId>`        (lib/messages-realtime.ts)
-  * presence    -> `presence:<id1>:<id2>` (sorted)   (use-presence.ts)
-                   `presence:messages-list`          (use-messages-list-presence.ts)
-  * typing      -> `typing:<id1>:<id2>` (sorted)     (use-typing.ts)
-
-`authorize_channel` is the RLS-equivalent gate at subscribe time: a socket may only
-join a channel it is allowed to. RLS is the floor for the underlying data (the
-messages/matches SELECT policies still gate reads over HTTP), but a websocket
-subscription bypasses per-row RLS — so we re-impose the SAME intent here:
-
-  * a match channel       — only a participant of that match may join (DB check).
-  * a presence/typing pair — only a user who is one of the two ids in the pair.
-  * `presence:messages-list` — any authenticated user (it carries no peer's data;
-    a user only ever sees the online set, and only ids of users they are matched
-    with surface as green dots on the list, which the HTTP conversations read
-    already gates).
-
-Names are parsed defensively: an unknown / malformed channel is denied.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

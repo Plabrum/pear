@@ -1,16 +1,3 @@
-"""SQLAlchemy reads for the profiles domain.
-
-Ported from `supabase/functions/api/domains/profiles/queries.ts`. These are
-join/aggregation-heavy reads that span photos, prompts, prompt_responses and
-their authors — exactly the case the recipe carves out for a `queries.py`
-(`db: AsyncSession` first arg, no Litestar/msgspec imports). RLS enforces *access*;
-the explicit `where` clauses are for correctness/relevance only.
-
-The bundle assembled here matches the Hono query bundle: the base dating profile,
-its photos (each with the suggester's chosen name), and its prompts (each with the
-template question + the response thread, where each response carries its author).
-"""
-
 from __future__ import annotations
 
 from uuid import UUID

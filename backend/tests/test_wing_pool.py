@@ -1,17 +1,3 @@
-"""Tests for the ported `wing-pool` domain.
-
-The original Hono domain shipped no `*.test.ts`, so these cover the contract the
-port must preserve:
-  * is_active_wingperson — the 403 gate: True for the active contact, False for an
-    unrelated dater.
-  * fetch_wing_pool — the dater-scoped pool (matches the DATER's prefs, excludes
-    the dater AND the winger, excludes the dater's already-decided candidates).
-  * row_to_wing_profile — snake->camel + the firstPhoto field (vs discover's array).
-
-Reads run against the seeded `graph` under the system-mode `db_session` (RLS is
-covered separately by tests/test_rls.py).
-"""
-
 from __future__ import annotations
 
 from datetime import date

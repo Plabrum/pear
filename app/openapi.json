@@ -618,7 +618,7 @@
             "schema": {
               "$ref": "#/components/schemas/ActionGroupType"
             },
-            "description": "Types of action groups.\n\nPlaceholder set — Pear domains register their own action groups here as they\nare implemented (Phase 5). Each domain's `actions.py` adds the member it needs\nand wires it via `action_group_factory`.\n",
+            "description": "Types of action groups.\n\nEach domain's `actions.py` adds the member it needs and wires it via\n`action_group_factory`.\n",
             "required": true,
             "deprecated": false
           }
@@ -689,7 +689,7 @@
             "schema": {
               "$ref": "#/components/schemas/ActionGroupType"
             },
-            "description": "Types of action groups.\n\nPlaceholder set — Pear domains register their own action groups here as they\nare implemented (Phase 5). Each domain's `actions.py` adds the member it needs\nand wires it via `action_group_factory`.\n",
+            "description": "Types of action groups.\n\nEach domain's `actions.py` adds the member it needs and wires it via\n`action_group_factory`.\n",
             "required": true,
             "deprecated": false
           }
@@ -842,7 +842,7 @@
             "schema": {
               "$ref": "#/components/schemas/ActionGroupType"
             },
-            "description": "Types of action groups.\n\nPlaceholder set — Pear domains register their own action groups here as they\nare implemented (Phase 5). Each domain's `actions.py` adds the member it needs\nand wires it via `action_group_factory`.\n",
+            "description": "Types of action groups.\n\nEach domain's `actions.py` adds the member it needs and wires it via\n`action_group_factory`.\n",
             "required": true,
             "deprecated": false
           },
@@ -923,7 +923,7 @@
             "schema": {
               "$ref": "#/components/schemas/ActionGroupType"
             },
-            "description": "Types of action groups.\n\nPlaceholder set — Pear domains register their own action groups here as they\nare implemented (Phase 5). Each domain's `actions.py` adds the member it needs\nand wires it via `action_group_factory`.\n",
+            "description": "Types of action groups.\n\nEach domain's `actions.py` adds the member it needs and wires it via\n`action_group_factory`.\n",
             "required": true,
             "deprecated": false
           },
@@ -2559,7 +2559,7 @@
           "report_actions"
         ],
         "title": "ActionGroupType",
-        "description": "Types of action groups.\n\nPlaceholder set — Pear domains register their own action groups here as they\nare implemented (Phase 5). Each domain's `actions.py` adds the member it needs\nand wires it via `action_group_factory`.\n"
+        "description": "Types of action groups.\n\nEach domain's `actions.py` adds the member it needs and wires it via\n`action_group_factory`.\n"
       },
       "ActionListResponse": {
         "properties": {

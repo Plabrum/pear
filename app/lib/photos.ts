@@ -32,7 +32,7 @@ export async function pickAndResizePhoto(opts?: {
   return saved.uri;
 }
 
-// Avatar upload (Phase 6 storage — S3 presigned PUT, public-read key).
+// Avatar upload (S3 presigned PUT, public-read key).
 // Asks the API for a presigned upload URL rooted in the caller's own id, `PUT`s
 // the resized JPEG bytes straight to S3, then PATCHes the profile with
 // `avatarUrl = key` (the DB stores the S3 KEY; reads resolve it to the stable

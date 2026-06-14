@@ -1,26 +1,3 @@
-"""Tests for the ported `contacts` (wingperson roster) domain.
-
-The original Hono domain shipped no `*.test.ts`, so these are authored fresh to
-cover the contract the port must preserve:
-
-  * Reads (the GET /wingpeople aggregate's query + transformer path):
-      - active wingpeople (dater's view)         -> wingpeople[]
-      - incoming invitations (winger's view)     -> invitations[]
-      - sent invitations (dater's view)          -> sentInvitations[]
-      - winging-for (winger's view, w/ interests)-> wingingFor[]
-      - weekly suggestion counts (contactId map) -> weeklyCounts
-  * Gated actions (writes):
-      - happy path: InviteWingperson inserts (and links winger_id by phone);
-        AcceptInvite moves invited -> active; DeclineInvite & RemoveWingperson
-        move -> removed, all through the state machine.
-      - gate denial: AcceptInvite.is_available is False for the dater (winger-only)
-        and for an already-active contact; RemoveWingperson denied for a winger.
-
-Reads run against the seeded `graph` under the system-mode `db_session` (RLS is
-covered separately by tests/test_rls.py). Actions are driven directly with a
-hand-built `ActionDeps`, mirroring tests/test_profiles.py.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock

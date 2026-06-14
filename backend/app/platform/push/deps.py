@@ -1,12 +1,3 @@
-"""Push service dependency provider.
-
-Builds a per-request ``PushService`` over a push client chosen from the active
-config: a logging ``LocalPushClient`` in dev/test (or when APNs creds are absent),
-the direct-APNs ``APNsPushClient`` in prod. The client is memoized per config so
-the cached APNs provider JWT is reused across requests (re-signed only near
-expiry) instead of being re-minted on every send.
-"""
-
 from litestar import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 

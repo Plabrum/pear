@@ -1,23 +1,3 @@
-"""Tests for the Phase-6 storage layer (Supabase Storage -> S3).
-
-Covers the contract the storage agent must hold and the client storage agent must
-match:
-
-  * Media clients (LocalMediaClient): presigned PUT / GET URLs + public avatar URLs
-    are well-formed and carry the key. No AWS — the local fake is deterministic.
-  * Key builders: keys are rooted in the OWNER's folder (own-folder write intent),
-    only the (allowlisted) extension comes from the client filename.
-  * Photo upload-url route: returns `{ uploadUrl, key }`; authorizes own-folder /
-    active-wingperson write; 403 for a non-wingperson, 404 for a missing profile.
-  * Avatar upload-url route: returns `{ uploadUrl, key, publicUrl }` rooted in the
-    caller's own `avatars/<userId>/...` folder.
-  * Visibility gating: a PUBLIC profile read only issues presigned URLs for APPROVED
-    photos (approved-public read); the owner's OWN read still sees pending photos.
-
-Handlers are driven directly (as elsewhere in this suite) with the seeded `graph`
-under the system-mode `db_session`; RLS itself is covered by tests/test_rls.py.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import MagicMock
@@ -144,9 +124,7 @@ def test_ext_from_filename_allowlist_and_default() -> None:
 # ── Photo upload-url (presign + own-folder authorization) ─────────────────────────
 
 
-async def test_photo_upload_url_returns_url_and_owner_rooted_key(
-    graph: DomainGraph, db_session
-) -> None:
+async def test_photo_upload_url_returns_url_and_owner_rooted_key(graph: DomainGraph, db_session) -> None:
     media = local_media()
     result = await presign_photo_upload(
         db_session,
@@ -163,9 +141,7 @@ async def test_photo_upload_url_returns_url_and_owner_rooted_key(
     assert result.key in result.uploadUrl
 
 
-async def test_photo_upload_url_winger_writes_into_dater_folder(
-    graph: DomainGraph, db_session
-) -> None:
+async def test_photo_upload_url_winger_writes_into_dater_folder(graph: DomainGraph, db_session) -> None:
     # The active wingperson uploads a suggestion: the key is still rooted in the
     # DATER's folder, never the winger's.
     result = await presign_photo_upload(

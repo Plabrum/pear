@@ -1,30 +1,3 @@
-"""Read + presigned-upload endpoints for the photos domain.
-
-Ported from the GET / upload-url handlers in
-`supabase/functions/api/domains/photos/route.ts`. All *mutations* (create, approve,
-reject, delete, reorder) live in `actions.py`; this module holds only:
-
-  * GET  /photos/me        — the caller's own photos (a self-collection join, so an
-                             explicit `@get` handler rather than the declarative
-                             `make_crud_controller`, which assumes list-by-row-id).
-                             Each photo's `storageUrl` is a short-lived presigned
-                             GET URL minted at read time (these are the caller's OWN
-                             photos, so visibility is satisfied by ownership).
-  * POST /photos/upload-url — mint a presigned S3 PUT URL. This is a POST but NOT a
-                             database mutation — it authorizes the caller (own
-                             folder / active-wingperson) then returns
-                             `{ uploadUrl, key }`. The client `PUT`s bytes directly
-                             to S3 (image bytes never transit the API box).
-
-Storage-RLS intent (reimplemented here, since S3 has no row policies):
-  * own-folder write — the key is always `<ownerId>/<uuid>.<ext>`, and upload-url
-    only succeeds for the dater-owner or an active wingperson of that dater.
-  * approved-public read — enforced where photos are SERVED: own photos here, and
-    the approved-only public set in the profiles domain.
-
-RLS (on the DB rows) enforces metadata access; this layer enforces object access.
-"""
-
 from __future__ import annotations
 
 from litestar import Controller, Router, get, post
@@ -49,9 +22,7 @@ class PhotosController(Controller):
     path = "/photos"
 
     @get("/me", operation_id="getApiPhotosMe")
-    async def list_own_photos(
-        self, user: User, transaction: AsyncSession, media: BaseMediaClient
-    ) -> OwnPhotosResponse:
+    async def list_own_photos(self, user: User, transaction: AsyncSession, media: BaseMediaClient) -> OwnPhotosResponse:
         rows = await fetch_own_photos(transaction, user.id)
         # These are the caller's OWN photos — ownership satisfies the read gate, so
         # we presign every one (pending/approved alike, as the editor shows both).

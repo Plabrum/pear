@@ -1,24 +1,3 @@
-"""RealtimeService — publish helpers for actions + the ws route.
-
-Wraps `ChannelsPlugin` so callers (actions, the ws route) speak in domain terms
-("a new message in this match", "this user came online") rather than raw channel
-publishes. Every published frame is a dict matching the SERVER -> CLIENT contract in
-`schemas.py`; the channels backend JSON-encodes it (msgspec handles the nested
-`Message` struct + UUIDs), and the ws route forwards the bytes straight to the socket.
-
-`publish_message_after_commit` is the one with transactional care: the messages send
-action runs inside the request transaction, which commits when the handler RETURNS.
-Publishing inline would race — a fast subscriber could receive the message id before
-the row is durably committed (and a rolled-back request would leak a phantom message
-onto the channel). So we register a one-shot SQLAlchemy `after_commit` listener
-(mirroring `queue/transactions.py:dispatch_task`) and publish only once the tx
-commits. A rolled-back request never fires the listener, so nothing is broadcast.
-
-PER-PROCESS: `MemoryChannelsBackend` only reaches subscribers on this process (see
-the realtime package docstring). Fine for one container; swap to the Redis channels
-backend for multi-replica fan-out — this service is unchanged.
-"""
-
 from __future__ import annotations
 
 import logging

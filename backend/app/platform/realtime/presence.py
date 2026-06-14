@@ -1,28 +1,3 @@
-"""Process-level presence registry + green-dot derivation.
-
-Tracks which user ids currently hold at least one live websocket. A user may have
-multiple sockets (multiple devices / a reconnect mid-flight), so we REFERENCE-COUNT:
-`connect` bumps the count, `disconnect` decrements, and a user is "online" only while
-the count is > 0. This makes a transient reconnect (disconnect then re-connect) not
-flap the green dot if both sockets briefly overlap, and a duplicate disconnect
-harmless.
-
-The two booleans the client consumes are RE-DERIVED here so the client changes
-transport, not interface:
-
-  * per-pair online (`use-presence.ts`)        -> `is_online(other_id)`.
-  * messages-list online set (`use-messages-list-presence.ts`)
-                                               -> `online_ids(excluding=me)`.
-
-PER-PROCESS CAVEAT: this dict lives in one process. With `MemoryChannelsBackend`
-(see the factory) broadcasts are also per-process, so presence and message fan-out
-share the same single-container assumption. For multiple api replicas, back this
-with a Redis presence set (e.g. a sorted set keyed by user id with a heartbeat TTL)
-and publish join/leave over the Redis channels backend — the call sites
-(`connect`/`disconnect`/`is_online`/`online_ids`) stay identical; only this module's
-storage changes.
-"""
-
 from __future__ import annotations
 
 import logging

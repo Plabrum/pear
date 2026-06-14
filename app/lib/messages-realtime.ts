@@ -1,11 +1,6 @@
-// Phase 6b — realtime moved off supabase-js onto our own `/ws` endpoint
-// (Litestar Channels). HTTP reads/writes for messages still live in
-// `lib/api/generated/messages/messages.ts`; this module only carries the
-// new-message stream.
-//
-// The public surface (`subscribeToMessages`, `dbRowToMessage`, the
-// `{ new: DbMessageRow }` callback shape, and the returned `.unsubscribe()`)
-// is preserved so `hooks/use-messages.ts` does not change.
+// Realtime new-message stream over the backend `/ws` endpoint. HTTP reads/writes
+// for messages live in `lib/api/generated/messages/messages.ts`; this module only
+// carries the new-message stream.
 
 import { wsClient } from '@/lib/ws-client';
 import type { Message } from '@/lib/api/generated/model';
@@ -19,7 +14,7 @@ type DbMessageRow = {
   created_at: string;
 };
 
-// Mirrors the old postgres_changes payload envelope the caller destructures.
+// The payload envelope the caller destructures.
 type MessageInsertPayload = { new: DbMessageRow };
 
 export function dbRowToMessage(row: DbMessageRow): Message {

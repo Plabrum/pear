@@ -1,10 +1,3 @@
-"""Row dataclass + snake_case -> camelCase mapper for the wing-pool feed.
-
-Ported from `supabase/functions/api/domains/wing-pool/transformers.ts`. The query
-in `app/domain/discover/queries.py` (shared FEED-cluster module) assembles
-`WingPoolRow`; `row_to_wing_profile` maps it onto the camelCase `WingProfile`.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

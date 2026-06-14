@@ -1,27 +1,3 @@
-"""msgspec schemas for the photos domain.
-
-Ported from `supabase/functions/api/domains/photos/schemas.ts`. Field names are
-camelCase to match the Hono Zod output byte-for-byte — the mobile app's Orval hooks
-consume these.
-
-Output structs:
-    PhotoSuggesterRef / Photo      — a photo on a dating profile (+ optional suggester ref)
-    OwnPhotosResponse              — list[Photo] returned by GET /photos/me
-    PhotosOkResponse               — `{ ok: true }` returned by reject / delete
-    PhotoUploadUrlResponse         — `{ uploadUrl, key }` — a presigned S3 PUT (Phase 6)
-
-Input structs (consumed by the actions layer):
-    CreatePhotoData                — POST /photos body
-    ReorderPhotoData               — PATCH /photos/{id}/reorder body
-    PhotoUploadUrlData             — POST /photos/upload-url body
-
-Phase 6 storage change (intentional contract break): the old Hono `upload-url`
-returned `{ path, uploadToken }` for `supabase-js uploadToSignedUrl(...)`. S3 has
-no equivalent token flow — the client now does a raw `PUT` to a presigned URL — so
-the response is `{ uploadUrl, key }`. The client persists `key` as the photo's
-`storageUrl` (via POST /photos), and read URLs are issued presigned at GET time.
-"""
-
 from __future__ import annotations
 
 from typing import Literal
@@ -52,7 +28,7 @@ OwnPhotosResponse = list[Photo]
 
 
 class PhotosOkResponse(BaseSchema):
-    """`{ ok: true }` — reject / delete success body (matches Hono's OkResponse)."""
+    """`{ ok: true }` — reject / delete success body."""
 
     ok: Literal[True] = True
 

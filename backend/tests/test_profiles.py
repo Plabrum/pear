@@ -1,24 +1,3 @@
-"""Tests for the ported `profiles` domain.
-
-The original Hono domain shipped no `*.test.ts`, so these are authored fresh to
-cover the contract the port must preserve:
-
-  * Reads (the GET handlers' query+transformer path):
-      - `fetch_profile` / `row_to_profile`              -> /profiles/me
-      - `fetch_own_dating_profile` / `dating_profile_to_own` (photos + prompts +
-         response threads + ripeness)                   -> /dating-profiles/me
-      - `fetch_public_profile` / `bundle_to_public_profile` -> /profiles/{userId}
-  * Gated actions (writes):
-      - happy path: UpdateProfile / UpdateDatingProfile mutate the row;
-        CreateDatingProfile inserts one.
-      - gate denial: UpdateProfile.is_available is False for someone else's row;
-        CreateDatingProfile raises 409 when a profile already exists.
-
-Reads run against the seeded `graph` under the system-mode `db_session` (RLS is
-covered separately by tests/test_rls.py). Actions are driven directly with a
-hand-built `ActionDeps` against `db_session`, mirroring tests/test_actions.py.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import MagicMock

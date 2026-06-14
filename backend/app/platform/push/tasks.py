@@ -1,23 +1,3 @@
-"""Push async tasks — dead-token reaping and fan-out delivery.
-
-Two SAQ tasks, both **SYSTEM-mode** (no user scope):
-
-  * ``reap_push_token`` — nulls a `profiles.push_token` APNs reported as 410
-    Unregistered. Nulling a *recipient's* token is a cross-user write the request's
-    RLS session cannot do, so it runs here under the honored system-mode escape.
-    Enqueued by ``PushService.send`` after a 410.
-  * ``send_push`` — fan-out / broadcast delivery (one job → many tokens). The doc's
-    rule: 1:1 transactional pushes stay inline in the action (request not blocked
-    by a single fast send), but fan-out / "notify all users" goes through the
-    worker so the request isn't blocked and one bad token can't stall the batch.
-    On a 410 it reaps the token in the same system-mode transaction.
-
-NOTE: the function names MUST match their TaskName values
-(``reap_push_token`` / ``send_push``). SAQ identifies tasks by ``__qualname__``,
-which doubles as the pickle re-import path under ``spawn`` (macOS / Python 3.13);
-a mismatch makes the task un-picklable and crashes the worker on startup.
-"""
-
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -1,24 +1,3 @@
-"""Tests for the ported `photos` domain.
-
-The original Hono domain shipped no `*.test.ts`, so these are authored fresh to
-cover the contract the port must preserve:
-
-  * Reads (the GET /photos/me query + transformer path):
-      - `fetch_own_photos` / `photo_to_dto` — both photos, ordered by display_order,
-        each with the suggester ref when winger-suggested.
-  * Gated actions (writes):
-      - happy paths: CreatePhoto (self-upload auto-approved; winger suggestion
-        pending + push), ApprovePhoto / RejectPhoto (state machine moves the photo),
-        DeletePhoto, ReorderPhoto.
-      - gate denials: CreatePhoto by a non-wingperson -> 403; ApprovePhoto on an
-        already-approved photo -> is_available False; ApprovePhoto by a non-owner
-        -> 404; DeletePhoto by an unrelated user -> 404.
-
-Reads run against the seeded `graph` under the system-mode `db_session` (RLS is
-covered separately by tests/test_rls.py). Actions are driven directly with a
-hand-built `ActionDeps`, mirroring tests/test_profiles.py.
-"""
-
 from __future__ import annotations
 
 from typing import cast

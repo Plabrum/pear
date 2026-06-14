@@ -1,25 +1,3 @@
-"""Tests for the ported `messages` domain.
-
-Ports the contract exercised by the Hono `messages` domain (which shipped no
-`*.test.ts`) — the reads and the two gated mutations:
-
-  * Reads (the GET handlers' query+transformer path):
-      - `fetch_messages_for_match` / `row_to_message` -> /matches/{matchId}/messages
-        (chronological order, sender chosen_name attached, limit/offset)
-      - `fetch_conversations` / `row_to_conversation` -> /conversations
-        (per-match last message + inbound unread count, most-recent-first)
-      - `is_viewer_in_match` (the participant gate that backs the 404)
-  * Gated actions (writes):
-      - happy path: `SendMessage` inserts a row + pushes the recipient;
-        `MarkMessagesRead` flips inbound unread messages to read.
-      - gate denial: both actions' `is_available` is False for a non-party (the
-        unrelated `dater_c`), which the action router surfaces as PermissionDenied.
-
-Reads run against the seeded `graph` under the system-mode `db_session` (RLS is
-covered separately by tests/test_rls.py). Actions are driven directly with a
-hand-built `ActionDeps`, mirroring tests/test_profiles.py.
-"""
-
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
@@ -173,14 +151,12 @@ async def test_send_message_publishes_to_match_channel_after_commit(
     graph: DomainGraph, db_session: AsyncSession
 ) -> None:
     """The send action schedules a realtime broadcast of the new message to the
-    match channel (the after-commit publish that replaces Supabase postgres_changes).
+    match channel (the after-commit publish).
     """
     realtime = MagicMock(publish_message_after_commit=MagicMock())
     deps = _deps(db_session, user_id=graph.dater_a.id, realtime=realtime)
 
-    result = await SendMessage.execute(
-        graph.match, SendMessageData(body="live!"), db_session, deps
-    )
+    result = await SendMessage.execute(graph.match, SendMessageData(body="live!"), db_session, deps)
 
     # Broadcast was scheduled once, for THIS match, carrying the inserted message DTO.
     realtime.publish_message_after_commit.assert_called_once()
@@ -204,7 +180,7 @@ async def test_send_message_truncates_long_preview(graph: DomainGraph, db_sessio
     await SendMessage.execute(graph.match, SendMessageData(body=long_body), db_session, deps)
 
     _token, _title, body = push.send.await_args.args
-    # Hono truncates to 77 chars + ellipsis when the body exceeds 80.
+    # The preview truncates to 77 chars + ellipsis when the body exceeds 80.
     assert body == "x" * 77 + "…"
 
 

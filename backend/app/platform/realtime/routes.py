@@ -1,31 +1,3 @@
-"""The `/ws` websocket route — auth, subscribe-gating, presence, fan-out, typing.
-
-ONE socket per client. On connect we authenticate our own ES256 access token (Phase
-4) — passed as `?token=<jwt>` on the handshake URL (React Native's WebSocket can't
-set request headers; an `Authorization: Bearer` header is also accepted as a
-fallback). An unauthenticated / invalid token is closed with policy-violation 4401
-before any subscription.
-
-After auth the socket may subscribe to channels it is ALLOWED to join (RLS-equivalent
-gate, see `channels.authorize_channel`). Each allowed subscription gets its own
-`Subscriber` + a background pump task that forwards published frames to the socket;
-unsubscribing cancels that task (which tears down the subscription). This per-channel
-model is what lets the channel set grow/shrink dynamically over one socket using only
-the public Channels API.
-
-PRESENCE is tracked in a process-level registry (`presence.presence_registry`). On
-connect we mark the user online and broadcast presence to (a) the messages-list
-channel (full online set) and (b) every currently-online user's pair channel with
-THIS user; on disconnect we reverse it. The booleans the client consumes are
-re-derived server-side (see `service.RealtimeService` + `presence`).
-
-TYPING is a transient publish over the sorted pair channel — no DB, no persistence.
-
-PER-PROCESS: `MemoryChannelsBackend` + the in-process presence registry mean fan-out
-and green dots are correct within one `api` container only. Multi-replica needs the
-Redis channels backend + a Redis presence set (see the package docstring).
-"""
-
 from __future__ import annotations
 
 import asyncio

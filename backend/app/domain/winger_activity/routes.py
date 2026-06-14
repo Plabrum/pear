@@ -1,21 +1,3 @@
-"""Read endpoints for the winger-activity domain (READS ONLY).
-
-Ported from `supabase/functions/api/domains/winger-activity/route.ts`:
-  * GET /winger-activity/people  -> cards the winger suggested + match outcomes
-  * GET /winger-activity/photos  -> photos the winger suggested + approval status
-  * GET /winger-activity/prompts -> prompt responses the winger authored + status
-
-Each is a limit-bounded feed of the caller's own contributions folded with their
-outcomes — custom-shaped aggregates, not list/detail-by-id resources — so they are
-explicit `@get` handlers on a `Controller` taking the injected RLS-scoped
-`transaction` and authenticated `user` rather than the declarative
-`make_crud_controller`. There is no `actions.py`: this domain is read-only.
-
-`operation_id`s (`getApiWingerActivityPeople` / `...Photos` / `...Prompts`) keep the
-Orval hook names stable across the Hono -> Litestar cutover. The `limit` query param
-mirrors the Hono Zod (`int, 1..100, default 50`).
-"""
-
 from __future__ import annotations
 
 from litestar import Controller, Router, get

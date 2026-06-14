@@ -2,13 +2,13 @@ name: Test Backend (Reusable)
 
 # Runs the backend pytest suite against a throwaway postgres:17 + redis.
 #
-# Role model (sloopquest non-superuser): the suite connects at runtime as the
-# NON-superuser `pear_app` role so FORCE RLS is genuinely enforced. That role is
-# NOT created here — `backend/tests/fixtures/database.py::setup_database` creates
-# `pear_app` (idempotent CREATE ROLE … LOGIN NOSUPERUSER) while connected as the
-# `postgres` owner, BEFORE running Alembic, then grants it schema access. So CI
-# only has to stand up postgres with the `postgres` superuser + the `pear` DB;
-# the fixture bootstraps `pear_app` and the password the app URL uses.
+# Role model: the suite connects at runtime as the NON-superuser `pear_app` role
+# so FORCE RLS is genuinely enforced. That role is NOT created here —
+# `backend/tests/fixtures/database.py::setup_database` creates `pear_app`
+# (idempotent CREATE ROLE … LOGIN NOSUPERUSER) while connected as the `postgres`
+# owner, BEFORE running Alembic, then grants it schema access. So CI only has to
+# stand up postgres with the `postgres` superuser + the `pear` DB; the fixture
+# bootstraps `pear_app` and the password the app URL uses.
 #
 # DB wiring: `TestConfig` (app/config.py) builds both URLs against port 5435 with
 # DB_NAME=pear, owner postgres/postgres and app user pear_app/pear_app. The
@@ -88,3 +88,18 @@ jobs:
 
       - name: Lint
         run: cd backend && uv run ruff check .
+
+      - name: Format check
+        run: cd backend && uv run ruff format --check .
+
+      # Living-code convention guards. Both fail the job on any violation.
+      #   - Reference ban: semgrep flags internal codenames, migration-plan
+      #     breadcrumbs, and provenance comments across backend/ + app/. The
+      #     semgrep/ config lives at the repo root, so this runs from there.
+      #   - Module-docstring + reference guard: AST-based check over backend/app
+      #     and backend/tests (belt-and-suspenders with the semgrep reference ban).
+      - name: Convention guard (semgrep reference ban)
+        run: uvx semgrep --config semgrep/ --error backend/ app/
+
+      - name: Convention guard (no module docstrings)
+        run: cd backend && uv run python scripts/check_conventions.py

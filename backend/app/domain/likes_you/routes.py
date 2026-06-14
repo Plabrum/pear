@@ -1,17 +1,3 @@
-"""Read endpoints for the likes-you domain (READS ONLY).
-
-Ported from `supabase/functions/api/domains/likes-you/route.ts`:
-  * GET /likes-you        -> paginated pool of profiles who liked the viewer
-  * GET /likes-you/count  -> count of that same pool
-
-Query-string-driven feed -> explicit `@get` handlers on a Controller. Each takes
-the RLS-scoped `transaction` + authenticated `user`, runs the ported queries from
-the shared FEED-cluster module, and maps rows -> camelCase structs. No mutations.
-
-`operation_id`s (`getApiLikesYou`, `getApiLikesYouCount`) keep the Orval hook names
-stable across the Hono -> Litestar cutover.
-"""
-
 from __future__ import annotations
 
 from litestar import Controller, Router, get

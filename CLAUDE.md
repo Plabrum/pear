@@ -25,7 +25,6 @@ Core flows: Auth → Onboarding → Discover → Matches → Messaging → Wingp
 | Animations     | react-native-reanimated v4                                                                                                                 |
 | Build/deploy   | App: EAS Build + EAS Update (OTA). Backend: GitHub Actions → ECR image → SSM deploy to the box (`.github/workflows/build-test-deploy.yml`). |
 | API layer      | `backend/app/domain/<feature>` (Litestar) emits OpenAPI natively; Orval generates read hooks into `app/lib/api/generated/`; writes go through the typed **actions client** (`app/lib/api/actions.ts`). |
-| Legacy         | **Supabase** (Postgres + Auth + Storage + Realtime + Hono Edge Functions) — **LEGACY**. Live until prod cutover, removed at decommission. No new work here. See `docs/migration/`. |
 
 ---
 
@@ -34,9 +33,8 @@ Core flows: Auth → Onboarding → Discover → Matches → Messaging → Wingp
 The repo is a monorepo with a root `Justfile`. Three workspaces:
 
 - **`app/`** — the Expo app (this is where the mobile project lives; cwd for all `npm`/`expo`/`eas` commands).
-- **`backend/`** — the Litestar (Python) API + worker. Populated during the migration (see `docs/migration/`).
-- **`infra/`** — Terraform for the single-EC2 deploy. Populated during the migration.
-- **`supabase/`** — **legacy / being migrated off.** Still the live backend until cutover, but **do not add new endpoints here** — new HTTP endpoints go in `backend/`. See `docs/migration/`.
+- **`backend/`** — the Litestar (Python) API + worker.
+- **`infra/`** — Terraform for the single-EC2 deploy.
 
 ```
 wingmate/
@@ -62,7 +60,7 @@ wingmate/
 │   │       ├── actions.ts      # Typed write client → POST /api/actions/{group}[/{id}]
 │   │       └── generated/      # Orval read hooks (committed)
 │   ├── hooks/ assets/ constants/  # constants/theme.ts = hex escape-hatch values
-│   ├── scripts/                # dev/sim, etc. (legacy supabase db-*/seed-* removed at decommission)
+│   ├── scripts/                # dev/sim, etc.
 │   ├── package.json  app.config.js  eas.json  tsconfig.json  metro.config.js
 │   ├── openapi.json            # Litestar-emitted OpenAPI spec (orval input, committed)
 │   ├── orval.config.ts
@@ -75,11 +73,7 @@ wingmate/
 │   ├── tests/                  # pytest (just test)
 │   └── Dockerfile  docker-compose.dev.yml  pyproject.toml  scripts/{start,start-worker}.sh
 ├── infra/                      # Terraform (single-EC2; ECS path dormant) — see infra/README.md
-├── supabase/                   # LEGACY — live until cutover; no new endpoints here. Removed at decommission.
-│   ├── migrations/             # SQL migrations (legacy)
-│   └── functions/api/          # Hono API (legacy)
-├── docs/migration/             # Authoritative migration plan + CUTOVER.md runbook
-├── .github/workflows/          # build-test-deploy (backend/** + infra/**) + legacy supabase workflows
+├── .github/workflows/          # build-test-deploy (backend/** + infra/**)
 └── CLAUDE.md
 ```
 
@@ -171,13 +165,13 @@ Two `useEffect`s allowed in `AuthenticatedNavigator`: deep-link invite check fro
 
 ## Auth Patterns
 
-Auth is **self-hosted** (no Supabase Auth). The backend exposes `/auth/*` endpoints:
+Auth is **self-hosted**. The backend exposes `/auth/*` endpoints:
 phone **OTP** (Twilio), **Apple Sign-In** verification, and email **magic-link**. It
 issues our own ES256 JWTs (short-lived access) + rotating opaque refresh tokens.
 
 On the client, `app/lib/auth-client.ts` owns token lifecycle: the **refresh token** is
 persisted in `expo-secure-store`, the **access token** is kept in memory, and a 401
-transparently triggers a refresh-and-retry. The hook shapes are **unchanged**:
+transparently triggers a refresh-and-retry. The hook shapes are:
 
 ```ts
 const { session, loading } = useSession(); // routing layer — session may be null
@@ -229,10 +223,6 @@ Run after: new/changed Litestar routes or schemas, and new actions. Idempotent.
 - Schema writes go through **Alembic migrations only** — never hand-edit the DB.
 - Generated artifacts (`app/openapi.json`, `app/lib/api/generated/`) belong in the same
   commit as the source change.
-
-> **Legacy:** the old supabase codegen (`db:types` → `types/database.ts`, `db:drizzle`,
-> `emit-spec.ts`) and the `app/types/database.ts` / `drizzle.config.ts` artifacts are
-> remnants of the Supabase backend, removed at decommission (see `docs/migration/CUTOVER.md`).
 
 ---
 
@@ -349,8 +339,7 @@ Key enums: `role`: `dater|winger` · `dating_status`: `open|break|winging` · `w
 ## Development Workflows
 
 The repo is a monorepo. All app commands run from `app/` — either via the root `Justfile`
-(`just --list` to see recipes) or directly with `cd app && npm run …`. Migration plan and the
-backend/infra rollout live in `docs/migration/` (read it before backend work).
+(`just --list` to see recipes) or directly with `cd app && npm run …`.
 
 All recipes are in the root `Justfile` (`just --list`). The common ones:
 
@@ -374,7 +363,7 @@ cd app && npm run web            # Expo web
 cd app && npm run api:gen        # Orval ← app/openapi.json (after a backend contract change)
 cd app && npx tsc --noEmit && npm run lint
 
-# Build & deploy the app (EAS — unchanged, separate from the backend pipeline)
+# Build & deploy the app (EAS — separate from the backend pipeline)
 cd app && npm run build:local / build:device
 cd app && npm run deploy:ota     # EAS OTA update
 cd app && npm run deploy:build   # EAS production build
@@ -384,11 +373,7 @@ cd app && npm run deploy:build   # EAS production build
 (`DB_*`, `JWT_SIGNING_KEY`, `TWILIO_*`, `APPLE_*`, `APNS_*`, `S3_*`); local dev falls back
 to safe defaults (port 5432, `Local*` clients). The app needs
 `EXPO_PUBLIC_API_URL=https://api.<domain>` (or `http://localhost:8000` locally) — it is
-the only backend coordinate the client needs now. The legacy `EXPO_PUBLIC_SUPABASE_*`
-vars are removed at decommission.
-
-> Migration plan + backend/infra rollout: `docs/migration/` (read before backend work).
-> Cutover + Supabase decommission runbook: `docs/migration/CUTOVER.md`.
+the only backend coordinate the client needs.
 
 ---
 
@@ -411,9 +396,6 @@ vars are removed at decommission.
 ## TypeScript
 
 - Strict mode. Path alias `@/*` → `./` (relative to `app/`).
-- The app no longer ships a Supabase client. The typed API surface is the
-  Orval-generated `app/lib/api/generated/` (reads) + `app/lib/api/actions.ts` (writes),
-  both derived from `app/openapi.json`. Treat generated files as build output — never
-  hand-edit; regenerate via `npm run api:gen`.
-- Legacy `app/types/database.ts` (Supabase types) and the `supabase/functions` Deno
-  type-check are remnants removed at decommission (see `docs/migration/CUTOVER.md`).
+- The typed API surface is the Orval-generated `app/lib/api/generated/` (reads) +
+  `app/lib/api/actions.ts` (writes), both derived from `app/openapi.json`. Treat generated
+  files as build output — never hand-edit; regenerate via `npm run api:gen`.

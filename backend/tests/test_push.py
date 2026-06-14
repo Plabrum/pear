@@ -1,19 +1,3 @@
-"""Tests for the direct-APNs push platform (Phase 6c).
-
-Covers the contract the migration calls out:
-
-  * The provider JWT is signed (ES256, header {alg, kid}, payload {iss, iat}) and
-    **cached** — a second send reuses the same token (not re-signed per send).
-  * The send path POSTs the right APNs URL + headers + aps body (httpx mocked).
-  * APNs 200 -> delivered; 410 -> the recipient's profiles.push_token is nulled.
-  * A match action triggers a push.send (mocked) — the call site is unchanged.
-
-No real APNs call is made: httpx is mocked at the transport boundary and the
-LocalPushClient logs instead of delivering. The 410 reap is a cross-user write, so
-it is exercised under the system-mode `db_session`, matching how the SAQ
-`reap_push_token` task runs.
-"""
-
 from __future__ import annotations
 
 import json
@@ -225,9 +209,7 @@ def test_build_push_client_apns_in_prod_with_key() -> None:
 # ── 410 dead-token cleanup (the reap write) ────────────────────────────────────
 
 
-async def test_null_push_token_clears_matching_profiles(
-    graph: DomainGraph, db_session: AsyncSession
-) -> None:
+async def test_null_push_token_clears_matching_profiles(graph: DomainGraph, db_session: AsyncSession) -> None:
     graph.dater_a.push_token = "DEADTOKEN"
     await db_session.flush()
 

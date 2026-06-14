@@ -1,15 +1,3 @@
-"""snake_case ORM rows -> camelCase msgspec structs.
-
-Ported from `supabase/functions/api/domains/prompts/transformers.ts`. Maps
-SQLAlchemy ORM objects onto the msgspec response structs. Datetime columns render
-as ISO-8601 strings to match the Postgres `timestamptz` -> JSON contract the
-mobile app already consumes.
-
-The query layer hands these functions ORM objects plus the joined author profile
-(nullable, like the Hono LEFT JOIN onto `profiles`) and, for prompts, the joined
-template question + the response threads.
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -32,7 +20,7 @@ def _iso(value: datetime | date | None) -> str:
 
 
 def _avatar_url(key: str | None, media: BaseMediaClient) -> str | None:
-    """Avatar keys (Phase 6) resolve to a public-read URL (no presign needed)."""
+    """Avatar keys resolve to a public-read URL (no presign needed)."""
     return media.public_url(key) if key else None
 
 

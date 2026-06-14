@@ -1,14 +1,3 @@
-"""Read endpoint for the wing-pool domain (READS ONLY).
-
-Ported from `supabase/functions/api/domains/wing-pool/route.ts` (GET /wing-pool).
-Query-string-driven feed -> explicit `@get` handler on a Controller. The handler
-asserts the caller is an ACTIVE wingperson for the requested dater (raising
-`NotActiveWingpersonError` => 403, matching the Hono `HTTPException(403)`), then
-runs the ported `fetch_wing_pool` and maps rows -> camelCase structs. No mutations.
-
-`operation_id="getApiWingPool"` keeps the Orval-generated hook name stable.
-"""
-
 from __future__ import annotations
 
 from uuid import UUID

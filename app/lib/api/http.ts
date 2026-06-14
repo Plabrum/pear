@@ -1,9 +1,9 @@
 import { getAccessToken, refresh } from '@/lib/auth-client';
 
-// Data API base URL. Points at the new self-hosted backend (EXPO_PUBLIC_API_URL),
-// matching auth-client.ts and ws-client.ts. The generated client emits absolute
-// paths (`/api/...`, `/auth/...`), so the base is the bare API origin with no
-// prefix. Defaults to localhost for local dev.
+// Data API base URL (EXPO_PUBLIC_API_URL), matching auth-client.ts and
+// ws-client.ts. The generated client emits absolute paths (`/api/...`,
+// `/auth/...`), so the base is the bare API origin with no prefix. Defaults to
+// localhost for local dev.
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 async function doFetch(target: string, options: RequestInit, token: string | null) {

@@ -1,11 +1,3 @@
-"""Media storage dependency provider (Phase 6).
-
-Registers `media` — the object-storage client the photos/avatar presign routes
-resolve by name. `S3Client` in prod, `LocalMediaClient` in local/dev/testing
-(ENV switch in `build_media_client`), keyed off the request's active config so
-tests using an override `TestConfig` get a client built from THAT config.
-"""
-
 from litestar import Request
 
 from app.config import config

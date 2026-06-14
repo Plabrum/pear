@@ -1,13 +1,9 @@
-// Phase 6b — single shared WebSocket transport for realtime.
-//
-// Replaces the supabase-js realtime client. Connects to the backend `/ws`
-// endpoint (Litestar Channels), authenticating with the in-memory ES256 access
-// token from `auth-client`. One process-wide connection is multiplexed across
-// every subscriber (per-pair presence, the messages-list presence set, typing,
-// and the new-message stream).
-//
-// The hooks in `hooks/*` and `lib/messages-realtime.ts` consume this manager;
-// callers of those hooks do not change.
+// Single shared WebSocket transport for realtime. Connects to the backend `/ws`
+// endpoint, authenticating with the in-memory ES256 access token from
+// `auth-client`. One process-wide connection is multiplexed across every
+// subscriber (per-pair presence, the messages-list presence set, typing, and the
+// new-message stream). The hooks in `hooks/*` and `lib/messages-realtime.ts`
+// consume this manager.
 
 import { getAccessToken, refresh } from '@/lib/auth-client';
 
@@ -19,7 +15,7 @@ function wsUrl(token: string): string {
   return `${base}/ws?token=${encodeURIComponent(token)}`;
 }
 
-// Server -> client frame shapes (see Phase 6b contract).
+// Server -> client frame shapes.
 type ReadyFrame = { type: 'ready' };
 type SubscribedFrame = { type: 'subscribed'; channel: string };
 type UnsubscribedFrame = { type: 'unsubscribed'; channel: string };

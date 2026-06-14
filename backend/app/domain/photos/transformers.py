@@ -1,17 +1,3 @@
-"""snake_case ORM rows -> camelCase msgspec structs for the photos domain.
-
-Ported from `supabase/functions/api/domains/photos/transformers.ts`. The Hono
-`rowToPhoto` mapped a flat Drizzle row (carrying the joined suggester chosen_name)
-onto the Zod `Photo` shape; here we map a `(ProfilePhoto, suggester_name | None)`
-pair onto the msgspec `Photo` struct. `approved_at` (a `timestamptz`) renders as an
-ISO-8601 string to match the JSON contract the mobile app already consumes.
-
-Phase 6 storage: the `storage_url` column now holds an **S3 key**, not a URL. The
-wire `storageUrl` is a **short-lived presigned GET URL** issued by `media` at read
-time — only for photos the caller is allowed to see (the route does the RLS-equiv
-check). `photo_to_dto` is async because issuing the URL is an async S3 presign.
-"""
-
 from __future__ import annotations
 
 from datetime import datetime

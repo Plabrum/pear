@@ -1,18 +1,3 @@
-"""snake_case ORM rows -> camelCase msgspec structs.
-
-Ported from `supabase/functions/api/domains/profiles/transformers.ts`. The Hono
-transformers map Drizzle rows (snake_case) onto the Zod response shapes (camelCase);
-here we map SQLAlchemy ORM objects onto the msgspec structs. Datetime columns are
-rendered as ISO-8601 strings to match the Postgres `timestamptz`->JSON contract the
-mobile app already consumes.
-
-Phase 6 storage: `avatar_url` / `storage_url` columns now hold S3 **keys**. The wire
-fields resolve them via the `media` client — avatars to a stable **public-read URL**
-(no presign); profile photos to a short-lived **presigned GET URL**. Because both
-resolutions are async (the photo presign is an async S3 call), these transformers
-are async and take the `media` client.
-"""
-
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -115,7 +100,7 @@ def compute_ripeness(
     interests: list,
     city: object,
 ) -> int:
-    """Port of the Hono `computeRipeness`: a 0-100 profile-completeness score."""
+    """A 0-100 profile-completeness score."""
     approved_photos = [p for p in photos if p.approvedAt is not None]
     photo_score = min(len(approved_photos) / 6, 1) * 30
     prompt_score = min(len(prompts) / 3, 1) * 25

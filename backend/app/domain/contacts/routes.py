@@ -1,18 +1,3 @@
-"""Read endpoints for the contacts (wingperson roster) domain (READS ONLY).
-
-Ported from the GET handler in `supabase/functions/api/domains/contacts/route.ts`.
-All mutations (invite / accept / decline / remove) live in `actions.py`.
-
-The single read — GET /wingpeople — is a *combined* view: the caller's active
-wingpeople, their incoming invitations (as a winger), the daters they are winging
-for, the invitations they have sent (as a dater), and a per-contact weekly
-suggestion count. That is a custom aggregate, not a list/detail CRUD resource, so
-it is an explicit `@get` handler on a `Controller` (taking the injected RLS-scoped
-`transaction` + the authenticated `user`) rather than the declarative
-`make_crud_controller`. RLS enforces access; the queries assemble the right slice
-of the caller's own contacts for each list.
-"""
-
 from __future__ import annotations
 
 from litestar import Controller, Router, get
@@ -43,9 +28,7 @@ class WingpeopleController(Controller):
     path = "/wingpeople"
 
     @get("/", operation_id="getApiWingpeople")
-    async def get_wingpeople(
-        self, user: User, transaction: AsyncSession, media: BaseMediaClient
-    ) -> WingpeopleResponse:
+    async def get_wingpeople(self, user: User, transaction: AsyncSession, media: BaseMediaClient) -> WingpeopleResponse:
         wingpeople = await fetch_active_wingpeople(transaction, user.id)
         invitations = await fetch_incoming_invitations(transaction, user.id)
         sent_invitations = await fetch_sent_invitations(transaction, user.id)

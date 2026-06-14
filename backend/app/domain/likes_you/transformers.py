@@ -1,10 +1,3 @@
-"""Row dataclass + snake_case -> camelCase mapper for the likes-you feed.
-
-Ported from `supabase/functions/api/domains/likes-you/transformers.ts`. The query
-in `app/domain/discover/queries.py` (shared FEED-cluster module) assembles
-`LikesYouRow`; `row_to_likes_you_profile` maps it onto `LikesYouProfile`.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

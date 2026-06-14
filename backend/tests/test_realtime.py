@@ -1,25 +1,3 @@
-"""Tests for Phase 6b realtime (Supabase Realtime -> Litestar Channels).
-
-Covers the pieces that back the `/ws` contract:
-
-  * subscribe-time authorization (`authorize_channel`) — the RLS-equivalent gate:
-      - a match channel is joinable ONLY by a participant (allowed) and rejected for
-        a non-participant (the unrelated `dater_c` and the `winger`).
-      - a presence/typing PAIR channel is joinable only by a user in the pair.
-      - `presence:messages-list` is open to any authenticated user.
-      - unknown / malformed channels are denied.
-    These run under RLS-scoped sessions (`acting_as`) so the participant check is the
-    real policy-enforced one, not a system-mode bypass.
-  * channel name parsing/building round-trips (the strings reproduce the client's).
-  * the presence registry's green-dot derivation + reference counting.
-  * the RealtimeService after-commit publish: the message frame goes out only once
-    the transaction COMMITS (the postgres_changes replacement), and a rolled-back
-    transaction broadcasts nothing.
-
-The send-action -> channel publish path is covered in tests/test_messages.py
-(`test_send_message_publishes_to_match_channel_after_commit`).
-"""
-
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
