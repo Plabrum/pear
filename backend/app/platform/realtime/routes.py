@@ -30,6 +30,10 @@ from app.utils.deps import rls_transaction
 
 logger = logging.getLogger(__name__)
 
+# TODO(#85): harden this multiplexed socket — access-token expiry mid-connection,
+# client reconnect/resubscribe, send backpressure, presence ref-count on abrupt
+# disconnect, live subscribe revocation, and a Redis backend for multi-replica.
+
 # Close codes (4000-4999 are app-defined per RFC 6455).
 WS_CLOSE_UNAUTHENTICATED = 4401
 
