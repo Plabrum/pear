@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { DecisionType, SwipeProfile } from '@/lib/api/generated/model';
+import type { SwipeProfile } from '@/lib/api/generated/model';
 import { like as likeProfile, pass as passProfile } from '@/lib/api/actions';
 
 const PAGE_SIZE = 20;
@@ -37,7 +37,7 @@ export function useDiscover(
 
   async function decide(
     card: SwipeProfile,
-    decision: DecisionType
+    decision: 'approved' | 'declined'
   ): Promise<{ matched: boolean } | { error: true }> {
     try {
       // Like/pass on the target DatingProfile (profileId). A like covers both a

@@ -8,18 +8,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.dating_profiles.actions import Like, Pass, Report, Suggest
+from app.domain.dating_profiles.actions import DeclineForDater, Like, Pass, Report, Suggest
 from app.domain.dating_profiles.enums import City, DatingStatus
-from app.domain.dating_profiles.exceptions import (
-    CannotSuggestSelfError,
-    NotActiveWingpersonError,
-)
+from app.domain.dating_profiles.exceptions import CannotSuggestSelfError
 from app.domain.dating_profiles.queries import (
     fetch_likes_you_count,
     fetch_swipe_pool,
     is_active_wingperson,
 )
-from app.domain.dating_profiles.schemas import ReportActionData, SuggestActionData
+from app.domain.dating_profiles.schemas import DeclineForDaterData, ReportActionData, SuggestActionData
 from app.domain.dating_profiles.transformers import row_to_swipe_profile
 from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.models import Decision
@@ -204,7 +201,7 @@ async def test_is_active_wingperson_gate(graph: DomainGraph, db_session: AsyncSe
 async def test_like_no_match(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_a likes dater_c's dating profile. dater_c has not approved back -> no match.
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    result = await Like.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps)
+    result = await Like.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps.user, deps)
     assert result.created_id is None
     assert await find_mutual_match(db_session, graph.dater_a.id, graph.dater_c.id) is None
 
@@ -237,7 +234,7 @@ async def test_like_creates_match_on_mutual(graph: DomainGraph, db_session: Asyn
     await db_session.flush()
 
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    result = await Like.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps)
+    result = await Like.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps.user, deps)
 
     # Non-null overlay signal on a fresh mutual.
     assert result.created_id is not None
@@ -252,7 +249,7 @@ async def test_like_lands_on_pending_winger_suggestion(graph: DomainGraph, db_se
     # UPDATE that same row (preserving suggested_by) — not create a second row — and
     # form a match because dater_b already approved dater_a.
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    result = await Like.execute(graph.dating_profile_b, EmptyActionData(), db_session, deps)
+    result = await Like.execute(graph.dating_profile_b, EmptyActionData(), db_session, deps.user, deps)
 
     rows = (
         (
@@ -279,7 +276,7 @@ async def test_like_lands_on_pending_winger_suggestion(graph: DomainGraph, db_se
 
 async def test_pass_upserts_declined(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    await Pass.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps)
+    await Pass.execute(graph.dating_profile_c, EmptyActionData(), db_session, deps.user, deps)
     row = (
         await db_session.execute(
             select(Decision).where(
@@ -294,12 +291,12 @@ async def test_pass_upserts_declined(graph: DomainGraph, db_session: AsyncSessio
 async def test_like_role_gate_denies_winger(graph: DomainGraph, db_session: AsyncSession) -> None:
     # A winger may not Like — is_available gates the swipe to daters.
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert Like.is_available(graph.dating_profile_c, deps) is False
+    assert Like.is_available(graph.dating_profile_c, deps.user, deps) is False
 
 
 async def test_like_self_denied(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    assert Like.is_available(graph.dating_profile_a, deps) is False
+    assert Like.is_available(graph.dating_profile_a, deps.user, deps) is False
 
 
 # ── Suggest action ───────────────────────────────────────────────────────────
@@ -310,10 +307,10 @@ async def test_suggest_happy(graph: DomainGraph, db_session: AsyncSession) -> No
     graph.dater_a.push_token = "ExpoTokenA"
     await db_session.flush()
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert Suggest.is_available(graph.dating_profile_c, deps) is True
+    assert Suggest.is_available(graph.dating_profile_c, deps.user, deps) is True
 
     data = SuggestActionData(daterId=graph.dater_a.id, note="You two!")
-    result = await Suggest.execute(graph.dating_profile_c, data, db_session, deps)
+    result = await Suggest.execute(graph.dating_profile_c, data, db_session, deps.user, deps)
     assert result.message == "Suggestion created"
 
     row = (
@@ -343,13 +340,13 @@ async def test_suggest_duplicate_is_noop_no_push(graph: DomainGraph, db_session:
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
     data = SuggestActionData(daterId=graph.dater_a.id, note="You two!")
 
-    await Suggest.execute(graph.dating_profile_c, data, db_session, deps)
+    await Suggest.execute(graph.dating_profile_c, data, db_session, deps.user, deps)
     _push(deps).assert_awaited_once()  # first suggestion pushes
     _push(deps).reset_mock()
 
     # Second, conflicting suggestion on the same (dater_a -> dater_c) pair.
     again = SuggestActionData(daterId=graph.dater_a.id, note="Again!")
-    await Suggest.execute(graph.dating_profile_c, again, db_session, deps)
+    await Suggest.execute(graph.dating_profile_c, again, db_session, deps.user, deps)
 
     rows = (
         (
@@ -370,12 +367,11 @@ async def test_suggest_duplicate_is_noop_no_push(graph: DomainGraph, db_session:
     _push(deps).assert_not_awaited()
 
 
-async def test_suggest_gate_denied_not_wingperson(graph: DomainGraph, db_session: AsyncSession) -> None:
-    # dater_c is NOT a wingperson for dater_a -> 403 in execute, no row written.
-    deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.WINGER)
-    data = SuggestActionData(daterId=graph.dater_a.id)
-    with pytest.raises(NotActiveWingpersonError):
-        await Suggest.execute(graph.dating_profile_b, data, db_session, deps)
+# NOTE: the "non-active wingperson is denied" case is no longer a handler-side check —
+# it's enforced by the decisions INSERT RLS policy (see
+# tests/test_rls.py::test_winger_cannot_insert_decision_for_unrelated_dater) and the
+# action dispatcher translates that DB denial into a 403
+# (tests/test_actions.py::test_trigger_translates_rls_denial_to_403).
 
 
 async def test_suggest_self_denied(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -383,12 +379,54 @@ async def test_suggest_self_denied(graph: DomainGraph, db_session: AsyncSession)
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
     data = SuggestActionData(daterId=graph.dater_a.id)
     with pytest.raises(CannotSuggestSelfError):
-        await Suggest.execute(graph.dating_profile_a, data, db_session, deps)
+        await Suggest.execute(graph.dating_profile_a, data, db_session, deps.user, deps)
 
 
 async def test_suggest_role_gate_denies_dater(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id, role=Role.DATER)
-    assert Suggest.is_available(graph.dating_profile_c, deps) is False
+    assert Suggest.is_available(graph.dating_profile_c, deps.user, deps) is False
+
+
+# ── DeclineForDater action ─────────────────────────────────────────────────────
+
+
+async def test_decline_for_dater_writes_declined_and_no_push(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # winger (active for dater_a) declines dater_c's profile on dater_a's behalf:
+    # writes a 'declined' decision so it leaves the pool, and never pushes the dater.
+    graph.dater_a.push_token = "ExpoTokenA"
+    await db_session.flush()
+    deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
+    assert DeclineForDater.is_available(graph.dating_profile_c, deps.user, deps) is True
+
+    data = DeclineForDaterData(daterId=graph.dater_a.id)
+    result = await DeclineForDater.execute(graph.dating_profile_c, data, db_session, deps.user, deps)
+    assert result.message == "Declined"
+
+    row = (
+        await db_session.execute(
+            select(Decision).where(
+                Decision.actor_id == graph.dater_a.id,
+                Decision.recipient_id == graph.dater_c.id,
+            )
+        )
+    ).scalar_one()
+    assert row.decision == DecisionType.DECLINED
+    assert row.suggested_by == graph.winger.id  # winger-authored, on the dater's behalf
+    # A decline is terminal for the dater — never pings them.
+    _push(deps).assert_not_awaited()
+
+
+async def test_decline_for_dater_self_denied(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Declining the dater's own profile (recipient == daterId) -> 400.
+    deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
+    data = DeclineForDaterData(daterId=graph.dater_a.id)
+    with pytest.raises(CannotSuggestSelfError):
+        await DeclineForDater.execute(graph.dating_profile_a, data, db_session, deps.user, deps)
+
+
+async def test_decline_for_dater_role_gate_denies_dater(graph: DomainGraph, db_session: AsyncSession) -> None:
+    deps = _deps(db_session, user_id=graph.dater_a.id, role=Role.DATER)
+    assert DeclineForDater.is_available(graph.dating_profile_c, deps.user, deps) is False
 
 
 # ── Report action ────────────────────────────────────────────────────────────
@@ -397,10 +435,10 @@ async def test_suggest_role_gate_denies_dater(graph: DomainGraph, db_session: As
 async def test_report_inserts_report_and_declines(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_a reports dater_c's profile (no prior decision between them).
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    assert Report.is_available(graph.dating_profile_c, deps) is True
+    assert Report.is_available(graph.dating_profile_c, deps.user, deps) is True
 
     data = ReportActionData(reason="Inappropriate photos")
-    result = await Report.execute(graph.dating_profile_c, data, db_session, deps)
+    result = await Report.execute(graph.dating_profile_c, data, db_session, deps.user, deps)
     assert result.message == "Report filed"
     assert "decisions" in result.invalidate_queries
 
@@ -428,4 +466,4 @@ async def test_report_inserts_report_and_declines(graph: DomainGraph, db_session
 
 async def test_report_self_denied(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    assert Report.is_available(graph.dating_profile_a, deps) is False
+    assert Report.is_available(graph.dating_profile_a, deps.user, deps) is False

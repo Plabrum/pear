@@ -55,11 +55,11 @@ async def provide_transaction(db_session: AsyncSession, request: Request) -> Asy
     non-superuser, non-owner role from the moment the connection is opened, and
     FORCE RLS applies natively. We only set the per-request GUCs:
 
-    * `app.user_id` — the verified-token `sub` (a UUID), put on
-      `request.scope["user"]` by the ES256 auth middleware *after* verifying the
-      token's signature/exp/iss/aud. `public.current_user_id()` reads it.
-      Unauthenticated requests set none, so RLS fails closed (policies comparing
-      against `current_user_id()` deny).
+    * `app.user_id` — the authenticated principal's id (a UUID), put on
+      `request.scope["user"]` by SessionAuth's `retrieve_user_handler` after it
+      rehydrates the principal from the cookie session. `public.current_user_id()`
+      reads it. Unauthenticated requests set none, so RLS fails closed (policies
+      comparing against `current_user_id()` deny).
     * `app.is_system_mode = false` — defensively pinned off for ordinary requests.
       Only the `AuthService` first-login bootstrap and system/worker jobs ever set
       it true. `SET LOCAL` is transaction-scoped, so it cannot leak across pooled

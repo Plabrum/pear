@@ -5,13 +5,11 @@ from litestar.exceptions import NotAuthorizedException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Config, config
-from app.domain.profiles.models import Profile
 from app.platform.auth.clients.apple import BaseAppleVerifier, build_apple_verifier
 from app.platform.auth.magic_link import BaseMagicLinkStore, build_magic_link_store
 from app.platform.auth.principal import User
 from app.platform.auth.rate_limit import BaseRateLimiter, build_rate_limiter
 from app.platform.auth.service import AuthService
-from app.platform.auth.tokens import TokenService
 from app.utils.deps import dep
 
 # Process-level caches. Both the magic-link store and the rate limiter hold state
@@ -39,23 +37,18 @@ def _rate_limiter_for(cfg: Config) -> BaseRateLimiter:
 
 
 def _active_config(request: Request) -> Config:
-    """The app's active config (shared via state) — the keypair authority.
+    """The app's active config (shared via state) — the Apple/magic-link authority.
 
-    Token sign + verify must use the same config instance; in tests that is the
-    ephemeral-keypair `TestConfig` passed to `create_app`. Falls back to the
-    module singleton (prod, where every config is built from the same env PEM).
+    The Apple verifier + magic-link store must use the same config instance; in
+    tests that is the `TestConfig` passed to `create_app` (which carries the injected
+    Apple test key). Falls back to the module singleton in prod.
     """
     return getattr(request.app.state, "config", None) or config
 
 
-@dep("token_service", sync_to_thread=False)
-def provide_token_service(transaction: AsyncSession, request: Request) -> TokenService:
-    return TokenService(db=transaction, config=_active_config(request))
-
-
 @dep("auth_service", sync_to_thread=False)
-def provide_auth_service(transaction: AsyncSession, request: Request, token_service: TokenService) -> AuthService:
-    return AuthService(db=transaction, config=_active_config(request), tokens=token_service)
+def provide_auth_service(transaction: AsyncSession, request: Request) -> AuthService:
+    return AuthService(db=transaction, config=_active_config(request))
 
 
 @dep("apple_verifier", sync_to_thread=False)
@@ -84,23 +77,18 @@ def provide_rate_limiter(request: Request) -> BaseRateLimiter:
     return _rate_limiter_for(_active_config(request))
 
 
-@dep("user")
-async def provide_current_user(request: Request, transaction: AsyncSession) -> User:
+@dep("user", sync_to_thread=False)
+def provide_current_user(request: Request) -> User:
     """Expose the authenticated principal to handlers and actions.
 
-    The middleware has already verified the access token and placed a
-    `VerifiedPrincipal` (verified `sub`) on the connection. Here we load the full
-    profile under the RLS-scoped transaction and build the rich `User`. Routes
-    that allow anonymous access must not depend on `user`.
+    SessionAuth's `retrieve_user_handler` has already loaded the `User` principal
+    (built from the session's profile) onto the connection. Routes that allow
+    anonymous access must not depend on `user`.
     """
     principal = request.scope.get("user")
     if principal is None:
         raise NotAuthorizedException("Authentication required")
-
-    profile = await transaction.get(Profile, principal.id)
-    if profile is None:
-        raise NotAuthorizedException("Authenticated profile no longer exists")
-    return User.from_profile(profile)
+    return principal
 
 
 @dep("email", sync_to_thread=False)

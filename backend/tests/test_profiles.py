@@ -196,8 +196,8 @@ async def test_update_profile_mutates_row(graph: DomainGraph, db_session: AsyncS
     deps = _deps(db_session, user_id=graph.dater_a.id)
     data = UpdateProfileData(chosenName="Renamed", pushToken="ExpoToken123")
 
-    assert UpdateProfile.is_available(graph.dater_a, deps) is True
-    result = await UpdateProfile.execute(graph.dater_a, data, db_session, deps)
+    assert UpdateProfile.is_available(graph.dater_a, deps.user, deps) is True
+    result = await UpdateProfile.execute(graph.dater_a, data, db_session, deps.user, deps)
 
     assert result.message == "Profile updated"
     refreshed = await fetch_profile(db_session, graph.dater_a.id)
@@ -221,7 +221,7 @@ async def test_update_profile_sets_avatar_media_id(graph: DomainGraph, db_sessio
 
     deps = _deps(db_session, user_id=graph.dater_a.id)
     data = UpdateProfileData(avatarMediaId=avatar.id)
-    await UpdateProfile.execute(graph.dater_a, data, db_session, deps)
+    await UpdateProfile.execute(graph.dater_a, data, db_session, deps.user, deps)
 
     refreshed = await fetch_profile(db_session, graph.dater_a.id)
     assert refreshed is not None
@@ -237,8 +237,8 @@ async def test_update_dating_profile_mutates_row(graph: DomainGraph, db_session:
         interests=[Interest.ART, Interest.MUSIC],
     )
 
-    assert UpdateDatingProfile.is_available(dp, deps) is True
-    result = await UpdateDatingProfile.execute(dp, data, db_session, deps)
+    assert UpdateDatingProfile.is_available(dp, deps.user, deps) is True
+    result = await UpdateDatingProfile.execute(dp, data, db_session, deps.user, deps)
 
     assert result.message == "Dating profile updated"
     base = await fetch_dating_profile_base(db_session, graph.dater_a.id)
@@ -264,7 +264,7 @@ async def test_create_dating_profile_inserts(graph: DomainGraph, db_session: Asy
         bio="Hello",
     )
 
-    result = await CreateDatingProfile.execute(data, db_session, deps)
+    result = await CreateDatingProfile.execute(data, db_session, deps.user, deps)
     assert result.created_id is not None
 
     base = await fetch_dating_profile_base(db_session, new_profile.id)
@@ -284,12 +284,12 @@ async def test_update_profile_denied_for_other_user(graph: DomainGraph, db_sessi
     # winger trying to edit dater_a's profile row -> is_available is False, which
     # the action router surfaces as PermissionDenied before execute runs.
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert UpdateProfile.is_available(graph.dater_a, deps) is False
+    assert UpdateProfile.is_available(graph.dater_a, deps.user, deps) is False
 
 
 async def test_update_dating_profile_denied_for_other_user(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert UpdateDatingProfile.is_available(graph.dating_profile_a, deps) is False
+    assert UpdateDatingProfile.is_available(graph.dating_profile_a, deps.user, deps) is False
 
 
 async def test_create_dating_profile_conflict(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -303,4 +303,4 @@ async def test_create_dating_profile_conflict(graph: DomainGraph, db_session: As
         interests=[Interest.FOOD],
     )
     with pytest.raises(DatingProfileAlreadyExistsError):
-        await CreateDatingProfile.execute(data, db_session, deps)
+        await CreateDatingProfile.execute(data, db_session, deps.user, deps)

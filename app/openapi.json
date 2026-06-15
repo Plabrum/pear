@@ -33,75 +33,6 @@
         "deprecated": false
       }
     },
-    "/auth/refresh": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Refresh",
-        "operationId": "AuthRefreshRefresh",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RefreshIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Document created, URL follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "type": [
-                        "null",
-                        "object",
-                        "array"
-                      ]
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "examples": [
-                    {
-                      "status_code": 400,
-                      "detail": "Bad Request",
-                      "extra": {}
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
     "/auth/logout": {
       "post": {
         "tags": [
@@ -109,58 +40,10 @@
         ],
         "summary": "Logout",
         "operationId": "AuthLogoutLogout",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LogoutIn"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "204": {
             "description": "Request fulfilled, nothing follows",
             "headers": {}
-          },
-          "400": {
-            "description": "Bad request syntax or unsupported method",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status_code": {
-                      "type": "integer"
-                    },
-                    "detail": {
-                      "type": "string"
-                    },
-                    "extra": {
-                      "additionalProperties": {},
-                      "type": [
-                        "null",
-                        "object",
-                        "array"
-                      ]
-                    }
-                  },
-                  "type": "object",
-                  "required": [
-                    "detail",
-                    "status_code"
-                  ],
-                  "description": "Validation Exception",
-                  "examples": [
-                    {
-                      "status_code": 400,
-                      "detail": "Bad Request",
-                      "extra": {}
-                    }
-                  ]
-                }
-              }
-            }
           }
         },
         "deprecated": false
@@ -213,7 +96,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionOut"
+                  "$ref": "#/components/schemas/UserOut"
                 }
               }
             }
@@ -422,7 +305,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionOut"
+                  "$ref": "#/components/schemas/UserOut"
                 }
               }
             }
@@ -578,6 +461,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SuggestAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DeclineForDaterAction"
                   },
                   {
                     "$ref": "#/components/schemas/ReportAction"
@@ -822,6 +708,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SuggestAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DeclineForDaterAction"
                   },
                   {
                     "$ref": "#/components/schemas/ReportAction"
@@ -2815,13 +2704,35 @@
         ],
         "title": "DatingStatus"
       },
-      "DecisionType": {
-        "type": "string",
-        "enum": [
-          "approved",
-          "declined"
+      "DeclineForDaterAction": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeclineForDaterData"
+          },
+          "action": {
+            "type": "string",
+            "const": "dating_profile_swipe_actions__decline"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action",
+          "data"
         ],
-        "title": "DecisionType"
+        "title": "DeclineForDaterAction"
+      },
+      "DeclineForDaterData": {
+        "properties": {
+          "daterId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daterId"
+        ],
+        "title": "DeclineForDaterData"
       },
       "DeclineInviteAction": {
         "properties": {
@@ -3056,18 +2967,6 @@
           "count"
         ],
         "title": "LikesYouCountResponse"
-      },
-      "LogoutIn": {
-        "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "refreshToken"
-        ],
-        "title": "LogoutIn"
       },
       "MagicLinkRequestIn": {
         "properties": {
@@ -4334,18 +4233,6 @@
         ],
         "title": "RedirectActionResult"
       },
-      "RefreshIn": {
-        "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        },
-        "type": "object",
-        "required": [
-          "refreshToken"
-        ],
-        "title": "RefreshIn"
-      },
       "RejectPhotoAction": {
         "properties": {
           "data": {
@@ -4515,26 +4402,6 @@
         ],
         "title": "SentInvitation"
       },
-      "SessionOut": {
-        "properties": {
-          "accessToken": {
-            "type": "string"
-          },
-          "refreshToken": {
-            "type": "string"
-          },
-          "user": {
-            "$ref": "#/components/schemas/UserOut"
-          }
-        },
-        "type": "object",
-        "required": [
-          "accessToken",
-          "refreshToken",
-          "user"
-        ],
-        "title": "SessionOut"
-      },
       "SuggestAction": {
         "properties": {
           "data": {
@@ -4557,16 +4424,6 @@
           "daterId": {
             "type": "string",
             "format": "uuid"
-          },
-          "decision": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DecisionType"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "note": {
             "oneOf": [
@@ -5271,6 +5128,19 @@
         ],
         "title": "PromptResponseAuthor"
       }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "description": "Session cookie authentication.",
+        "name": "session",
+        "in": "cookie"
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "sessionCookie": []
+    }
+  ]
 }

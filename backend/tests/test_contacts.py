@@ -186,8 +186,8 @@ async def test_invite_inserts_and_links_existing_profile_and_pushes(
     deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.DATER, push_send=push_send)
     data = InviteWingpersonData(phoneNumber=graph.winger.phone_number or "")
 
-    assert InviteWingperson.is_available(deps) is True
-    result = await InviteWingperson.execute(data, db_session, deps)
+    assert InviteWingperson.is_available(deps.user, deps) is True
+    result = await InviteWingperson.execute(data, db_session, deps.user, deps)
 
     assert result.created_id is not None
     contact = (await db_session.execute(select(Contact).where(Contact.id == result.created_id))).scalar_one()
@@ -204,7 +204,7 @@ async def test_invite_unknown_phone_leaves_winger_unlinked_no_push(
     deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.DATER, push_send=push_send)
     data = InviteWingpersonData(phoneNumber="+19998887777")  # no matching profile
 
-    result = await InviteWingperson.execute(data, db_session, deps)
+    result = await InviteWingperson.execute(data, db_session, deps.user, deps)
     contact = (await db_session.execute(select(Contact).where(Contact.id == result.created_id))).scalar_one()
     assert contact.winger_id is None
     push_send.assert_not_awaited()
@@ -221,8 +221,8 @@ async def test_accept_invite_transitions_to_active(graph: DomainGraph, db_sessio
     await db_session.flush()
 
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert AcceptInvite.is_available(invited, deps) is True
-    result = await AcceptInvite.execute(invited, EmptyActionData(), db_session, deps)
+    assert AcceptInvite.is_available(invited, deps.user, deps) is True
+    result = await AcceptInvite.execute(invited, EmptyActionData(), db_session, deps.user, deps)
 
     assert result.message == "Invitation accepted"
     assert invited.wingperson_status == WingpersonStatus.ACTIVE
@@ -241,16 +241,16 @@ async def test_decline_invite_transitions_to_removed(graph: DomainGraph, db_sess
     await db_session.flush()
 
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert DeclineInvite.is_available(invited, deps) is True
-    await DeclineInvite.execute(invited, EmptyActionData(), db_session, deps)
+    assert DeclineInvite.is_available(invited, deps.user, deps) is True
+    await DeclineInvite.execute(invited, EmptyActionData(), db_session, deps.user, deps)
     assert invited.wingperson_status == WingpersonStatus.REMOVED
 
 
 async def test_remove_active_wingperson_transitions_to_removed(graph: DomainGraph, db_session: AsyncSession) -> None:
     # The graph's contact is ACTIVE and owned by dater_a.
     deps = _deps(db_session, user_id=graph.dater_a.id, role=Role.DATER)
-    assert RemoveWingperson.is_available(graph.contact, deps) is True
-    await RemoveWingperson.execute(graph.contact, EmptyActionData(), db_session, deps)
+    assert RemoveWingperson.is_available(graph.contact, deps.user, deps) is True
+    await RemoveWingperson.execute(graph.contact, EmptyActionData(), db_session, deps.user, deps)
     assert graph.contact.wingperson_status == WingpersonStatus.REMOVED
 
 
@@ -269,16 +269,16 @@ async def test_accept_denied_for_dater(graph: DomainGraph, db_session: AsyncSess
 
     # The dater (not the winger) cannot accept their own outgoing invite.
     deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.DATER)
-    assert AcceptInvite.is_available(invited, deps) is False
+    assert AcceptInvite.is_available(invited, deps.user, deps) is False
 
 
 async def test_accept_denied_for_already_active_contact(graph: DomainGraph, db_session: AsyncSession) -> None:
     # The winger cannot re-accept a contact that is already ACTIVE.
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert AcceptInvite.is_available(graph.contact, deps) is False
+    assert AcceptInvite.is_available(graph.contact, deps.user, deps) is False
 
 
 async def test_remove_denied_for_winger(graph: DomainGraph, db_session: AsyncSession) -> None:
     # The winger cannot remove a contact — only the owning dater can.
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert RemoveWingperson.is_available(graph.contact, deps) is False
+    assert RemoveWingperson.is_available(graph.contact, deps.user, deps) is False

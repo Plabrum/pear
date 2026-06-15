@@ -7,16 +7,21 @@ from uuid import uuid4
 import pytest
 from litestar import Request
 from litestar.channels import ChannelsPlugin
+from litestar.connection import ASGIConnection
 from litestar.di import Provide
 from litestar.exceptions import WebSocketDisconnect
+from litestar.middleware.session.server_side import ServerSideSessionConfig
+from litestar.status_codes import WS_1000_NORMAL_CLOSURE
+from litestar.stores.memory import MemoryStore
 from litestar.testing import AsyncTestClient
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import TestConfig
 from app.domain.messages.schemas import Message, MessageSender
+from app.domain.profiles.models import Profile
 from app.factory import create_app
-from app.platform.auth.tokens import TokenService
+from app.platform.auth.principal import User
 from app.platform.realtime.channels import (
     MESSAGES_LIST_CHANNEL,
     MatchChannel,
@@ -30,7 +35,6 @@ from app.platform.realtime.channels import (
     typing_pair_channel,
 )
 from app.platform.realtime.presence import PresenceRegistry
-from app.platform.realtime.routes import WS_CLOSE_UNAUTHENTICATED
 from app.platform.realtime.service import RealtimeService
 from tests.fixtures.graph import ActingAs, DomainGraph
 
@@ -276,12 +280,14 @@ def test_publish_typing_frame_shape() -> None:
 
 # ── End-to-end: the `/ws` route over AsyncTestClient ─────────────────────────────
 #
-# Proves the wire contract the client realtime agent matches: connect with
-# `?token=<jwt>`, get `ready`, then the subscribe gate (participant allowed,
-# non-participant rejected) and the unauthenticated close. The app is wired to the
-# savepoint `db_session` so the RLS-scoped subscribe check runs against the seeded
-# graph. The channels plugin's pub/sub workers are started by the test client's
-# lifespan (`async with AsyncTestClient(...)`).
+# Proves the wire contract the client realtime agent matches: SessionAuth runs on
+# the handshake and authenticates via the SESSION COOKIE (no `?token=`), the socket
+# gets `ready`, then the subscribe gate (participant allowed, non-participant
+# rejected) and the unauthenticated close when no session is present. The app is
+# wired to the savepoint `db_session` so the RLS-scoped subscribe check runs against
+# the seeded graph, and the SessionAuth `retrieve_user_handler` rehydrates the
+# principal from that same session. The channels plugin's pub/sub workers are
+# started by the test client's lifespan (`async with AsyncTestClient(...)`).
 
 
 @pytest.fixture
@@ -290,7 +296,14 @@ async def ws_app(
     graph: DomainGraph,  # seeds the match graph in system mode before the client opens
     db_session: AsyncSession,
 ) -> AsyncGenerator[AsyncTestClient]:
-    """Real app on the savepoint session, exposing the graph + a token signer."""
+    """Real app on the savepoint session, cookie-session auth backed by a memory store."""
+
+    async def _retrieve_user(session: dict, connection: ASGIConnection) -> User | None:
+        user_id = session.get("user_id")
+        if not user_id:
+            return None
+        profile = await db_session.get(Profile, user_id)
+        return User.from_profile(profile) if profile is not None else None
 
     async def _test_transaction(request: Request) -> AsyncGenerator[AsyncSession]:
         async with db_session.begin_nested():
@@ -310,37 +323,39 @@ async def ws_app(
             "db_session": Provide(lambda: db_session, sync_to_thread=False),
             "transaction": Provide(_test_transaction),
         },
+        stores_overrides={"sessions": MemoryStore()},
+        retrieve_user_handler_override=_retrieve_user,
     )
-    async with AsyncTestClient(app=app) as client:
+    # `session_config` mirrors the factory's (non-secure under TestConfig) so
+    # `set_session_data` writes to the same "sessions" store and the plain-HTTP ws
+    # client sends the cookie on the handshake.
+    session_config = ServerSideSessionConfig(store="sessions", samesite="lax", secure=False, httponly=True)
+    async with AsyncTestClient(app=app, session_config=session_config) as client:
         client.config = test_config  # type: ignore[attr-defined]
         client.graph = graph  # type: ignore[attr-defined]
         yield client
 
 
-def _token_for(client: AsyncTestClient, profile) -> str:
-    return TokenService(db=None, config=client.config).issue_access_token(profile)  # type: ignore[arg-type,attr-defined]
+async def _login_as(client: AsyncTestClient, profile) -> None:
+    """Set the cookie session for `profile` so the next ws handshake authenticates."""
+    await client.set_session_data({"user_id": str(profile.id)})
 
 
-async def test_ws_rejects_missing_token(ws_app: AsyncTestClient) -> None:
-    # The test session turns the server's close frame into a WebSocketDisconnect
-    # carrying the close code — assert the app-defined unauthenticated code.
+async def test_ws_rejects_missing_session(ws_app: AsyncTestClient) -> None:
+    # No session cookie -> SessionAuth runs on the upgrade (the `/ws` route is NOT
+    # excluded) and rejects the handshake before the handler accepts. Either close
+    # path is unauthenticated: SessionAuth's own rejection, or — if a connection ever
+    # reached the handler with no principal — the handler's defensive 4401 close.
     with pytest.raises(WebSocketDisconnect) as exc:
         with await ws_app.websocket_connect("/ws") as ws:
             ws.receive()
-    assert exc.value.code == WS_CLOSE_UNAUTHENTICATED
-
-
-async def test_ws_rejects_invalid_token(ws_app: AsyncTestClient) -> None:
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with await ws_app.websocket_connect("/ws", params={"token": "not-a-jwt"}) as ws:
-            ws.receive()
-    assert exc.value.code == WS_CLOSE_UNAUTHENTICATED
+    assert exc.value.code != WS_1000_NORMAL_CLOSURE
 
 
 async def test_ws_authed_connect_gets_ready(ws_app: AsyncTestClient) -> None:
     graph: DomainGraph = ws_app.graph  # type: ignore[attr-defined]
-    token = _token_for(ws_app, graph.dater_a)
-    with await ws_app.websocket_connect("/ws", params={"token": token}) as ws:
+    await _login_as(ws_app, graph.dater_a)
+    with await ws_app.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "ready"
 
 
@@ -354,9 +369,9 @@ async def test_ws_may_subscribe_to_own_pair_channel(ws_app: AsyncTestClient) -> 
     savepoint session across the test client's portal thread.
     """
     graph: DomainGraph = ws_app.graph  # type: ignore[attr-defined]
-    token = _token_for(ws_app, graph.dater_a)
+    await _login_as(ws_app, graph.dater_a)
     channel = presence_pair_channel(graph.dater_a.id, graph.dater_b.id)
-    with await ws_app.websocket_connect("/ws", params={"token": token}) as ws:
+    with await ws_app.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "ready"
         ws.send_json({"type": "subscribe", "channel": channel})
         ack = ws.receive_json()
@@ -365,8 +380,8 @@ async def test_ws_may_subscribe_to_own_pair_channel(ws_app: AsyncTestClient) -> 
 
 async def test_ws_may_subscribe_to_messages_list(ws_app: AsyncTestClient) -> None:
     graph: DomainGraph = ws_app.graph  # type: ignore[attr-defined]
-    token = _token_for(ws_app, graph.dater_a)
-    with await ws_app.websocket_connect("/ws", params={"token": token}) as ws:
+    await _login_as(ws_app, graph.dater_a)
+    with await ws_app.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "ready"
         ws.send_json({"type": "subscribe", "channel": MESSAGES_LIST_CHANNEL})
         ack = ws.receive_json()
@@ -376,9 +391,9 @@ async def test_ws_may_subscribe_to_messages_list(ws_app: AsyncTestClient) -> Non
 async def test_ws_subscribe_to_others_presence_pair_rejected(ws_app: AsyncTestClient) -> None:
     graph: DomainGraph = ws_app.graph  # type: ignore[attr-defined]
     # dater_a tries to join a pair channel between dater_b and dater_c (not theirs).
-    token = _token_for(ws_app, graph.dater_a)
+    await _login_as(ws_app, graph.dater_a)
     channel = presence_pair_channel(graph.dater_b.id, graph.dater_c.id)
-    with await ws_app.websocket_connect("/ws", params={"token": token}) as ws:
+    with await ws_app.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "ready"
         ws.send_json({"type": "subscribe", "channel": channel})
         frame = ws.receive_json()
@@ -388,8 +403,8 @@ async def test_ws_subscribe_to_others_presence_pair_rejected(ws_app: AsyncTestCl
 
 async def test_ws_ping_pong(ws_app: AsyncTestClient) -> None:
     graph: DomainGraph = ws_app.graph  # type: ignore[attr-defined]
-    token = _token_for(ws_app, graph.dater_a)
-    with await ws_app.websocket_connect("/ws", params={"token": token}) as ws:
+    await _login_as(ws_app, graph.dater_a)
+    with await ws_app.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "ready"
         ws.send_json({"type": "ping"})
         assert ws.receive_json() == {"type": "pong"}
@@ -404,11 +419,11 @@ async def test_ws_subscribed_socket_receives_published_frame(ws_app: AsyncTestCl
     subscribed to, and assert the socket forwards it.
     """
     graph: DomainGraph = ws_app.graph  # type: ignore[attr-defined]
-    token = _token_for(ws_app, graph.dater_a)
+    await _login_as(ws_app, graph.dater_a)
     channel = presence_pair_channel(graph.dater_a.id, graph.dater_b.id)
     plugin = ws_app.app.plugins.get(ChannelsPlugin)  # type: ignore[attr-defined]
 
-    with await ws_app.websocket_connect("/ws", params={"token": token}) as ws:
+    with await ws_app.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "ready"
         ws.send_json({"type": "subscribe", "channel": channel})
         assert ws.receive_json() == {"type": "subscribed", "channel": channel}

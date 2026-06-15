@@ -151,7 +151,7 @@ async def test_merged_like_flips_winger_pending_row(graph: DomainGraph, db_sessi
     # winger's people-activity flips from pending to matched (dater_b already
     # approved dater_a, so a match forms).
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    await Like.execute(graph.dating_profile_b, EmptyActionData(), db_session, deps)
+    await Like.execute(graph.dating_profile_b, EmptyActionData(), db_session, deps.user, deps)
 
     rows = (
         (

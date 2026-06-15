@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { SwipeProfile } from '@/lib/api/generated/model';
 import { getApiDatingProfilesSwipe } from '@/lib/api/generated/dating-profiles/dating-profiles';
-import { suggest } from '@/lib/api/actions';
+import { declineForDater, suggest } from '@/lib/api/actions';
 
 const PAGE_SIZE = 20;
 
@@ -38,7 +38,7 @@ export function useWingSwipe(daterId: string, initialPool: SwipeProfile[]) {
 
     try {
       // Suggest targets the DatingProfile (profileId); daterId names who it's for.
-      await suggest(card.profileId, { daterId, note, decision: null });
+      await suggest(card.profileId, { daterId, note });
     } catch {
       // Roll back on failure
       setIndex((prev) => prev - 1);
@@ -55,7 +55,7 @@ export function useWingSwipe(daterId: string, initialPool: SwipeProfile[]) {
     if (newIndex >= pool.length - 3) loadMore();
 
     try {
-      await suggest(card.profileId, { daterId, decision: 'declined' });
+      await declineForDater(card.profileId, { daterId });
     } catch {
       // Match legacy behavior: declines are fire-and-forget, no rollback.
     }

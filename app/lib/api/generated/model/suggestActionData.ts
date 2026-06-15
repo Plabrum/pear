@@ -4,10 +4,8 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
-import type { DecisionType } from './decisionType';
 
 export interface SuggestActionData {
   daterId: string;
-  decision?: DecisionType | null;
   note?: string | null;
 }

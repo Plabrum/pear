@@ -3,9 +3,6 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-import msgspec
-from msgspec import UNSET
-
 from app.platform.base.schemas import BaseSchema
 
 # ── Output shapes ────────────────────────────────────────────────────────────
@@ -52,16 +49,3 @@ class MySuggestion(BaseSchema):
 
 
 MySuggestionsResponse = list[MySuggestion]
-
-
-# ── Shared helper ──────────────────────────────────────────────────────────────
-
-
-def fields_set(data: msgspec.Struct) -> dict[str, object]:
-    """Return only the explicitly-provided (non-UNSET) fields of an input struct."""
-    out: dict[str, object] = {}
-    for name in data.__struct_fields__:
-        value = getattr(data, name)
-        if value is not UNSET:
-            out[name] = value
-    return out

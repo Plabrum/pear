@@ -8,18 +8,32 @@ from litestar.exceptions import HTTPException, NotAuthorizedException
 from litestar.response import Redirect
 
 from app.config import Config, config
+from app.domain.profiles.models import Profile
 from app.platform.auth.clients.apple import AppleAuthError, BaseAppleVerifier
 from app.platform.auth.enums import AuthProvider
 from app.platform.auth.magic_link import BaseMagicLinkStore
+from app.platform.auth.principal import User
 from app.platform.auth.rate_limit import BaseRateLimiter
 from app.platform.auth.schemas import (
     AppleIn,
     MagicLinkRequestIn,
     MagicLinkVerifyIn,
-    SessionOut,
+    UserOut,
+    user_out_from_principal,
 )
 from app.platform.auth.service import AuthService
 from app.platform.comms.service.emails import EmailService
+
+
+def _start_session(request: Request, profile: Profile) -> UserOut:
+    """Set the cookie session for `profile` and return its serialized user.
+
+    The session payload is the minimal `{"user_id": <uuid str>}`; the request's
+    principal is rehydrated from it on subsequent requests by the SessionAuth
+    `retrieve_user_handler`.
+    """
+    request.set_session({"user_id": str(profile.id)})
+    return user_out_from_principal(User.from_profile(profile))
 
 
 def _active_config(request: Request) -> Config:
@@ -50,11 +64,12 @@ async def apple_sign_in(
     apple_verifier: BaseAppleVerifier,
     auth_service: AuthService,
     request: Request,
-) -> SessionOut:
-    """Verify an Apple identity token and issue a session.
+) -> UserOut:
+    """Verify an Apple identity token and start a cookie session.
 
     Apple delivers email/name only on the FIRST authorization; `find_or_create_identity`
-    persists them onto the profile when it creates it.
+    persists them onto the profile when it creates it. On success the session cookie
+    is set (Set-Cookie) and the user is returned — no tokens.
     """
     try:
         identity = await apple_verifier.verify(data.identity_token)
@@ -67,7 +82,7 @@ async def apple_sign_in(
         email=identity.email,
         name=data.full_name,
     )
-    return await auth_service.issue_session(profile, device_info=_device_info(request))
+    return _start_session(request, profile)
 
 
 # ── Magic link (email) ────────────────────────────────────────────────────────
@@ -126,24 +141,19 @@ async def magic_link_verify(
     magic_link_store: BaseMagicLinkStore,
     auth_service: AuthService,
     request: Request,
-) -> SessionOut:
-    """Consume a magic-link token once and issue a session for its email identity.
+) -> UserOut:
+    """Consume a magic-link token once and start a cookie session for its identity.
 
     Replay (already-consumed) and expired tokens both resolve to `None` from the
-    store and are rejected with a 401.
+    store and are rejected with a 401. On success the session cookie is set
+    (Set-Cookie) and the user is returned — no tokens.
     """
     email = await magic_link_store.consume(data.token)
     if email is None:
         raise NotAuthorizedException("Invalid or expired magic link")
 
     profile, _created = await auth_service.find_or_create_identity(AuthProvider.EMAIL, email)
-    return await auth_service.issue_session(profile, device_info=_device_info(request))
-
-
-def _device_info(request: Request) -> str | None:
-    """Opaque device descriptor from the User-Agent (for session listing/auditing)."""
-    ua = request.headers.get("User-Agent")
-    return ua[:512] if ua else None
+    return _start_session(request, profile)
 
 
 # Spread into `auth_router` in routes.py.

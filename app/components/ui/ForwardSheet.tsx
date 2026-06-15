@@ -48,7 +48,6 @@ export function ForwardSheet({
     const result = await suggest(recipientProfileId, {
       daterId: pendingDater.id,
       note,
-      decision: null,
     }).catch(() => null);
     if (result == null) {
       toast.error("Couldn't forward this profile. Try again.");

@@ -12,7 +12,6 @@ from app.domain.profiles.models import Profile
 from app.platform.auth.enums import AuthProvider
 from app.platform.auth.models import AuthIdentity
 from app.platform.auth.service import AuthService
-from app.platform.auth.tokens import TokenService
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
 
@@ -36,7 +35,7 @@ async def test_first_login_bootstrap_succeeds_under_new_user_scope(
     before_profiles = (await db_session.execute(select(func.count()).select_from(Profile))).scalar_one()
     before_identities = (await db_session.execute(select(func.count()).select_from(AuthIdentity))).scalar_one()
 
-    service = AuthService(db_session, test_config, TokenService(db=db_session, config=test_config))
+    service = AuthService(db_session, test_config)
     subject = f"bootstrap-{uuid4().hex}@example.com"
 
     profile, created = await service.find_or_create_identity(AuthProvider.EMAIL, subject)

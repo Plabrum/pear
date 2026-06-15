@@ -126,8 +126,8 @@ async def test_send_message_inserts_and_pushes(graph: DomainGraph, db_session: A
     deps = _deps(db_session, user_id=graph.dater_a.id, push=push)
     data = SendMessageData(body="Hey there, nice to match!")
 
-    assert SendMessage.is_available(graph.match, deps) is True
-    result = await SendMessage.execute(graph.match, data, db_session, deps)
+    assert SendMessage.is_available(graph.match, deps.user, deps) is True
+    result = await SendMessage.execute(graph.match, data, db_session, deps.user, deps)
 
     assert result.message == "Message sent"
     assert result.created_id is not None
@@ -156,7 +156,7 @@ async def test_send_message_publishes_to_match_channel_after_commit(
     realtime = MagicMock(publish_message_after_commit=MagicMock())
     deps = _deps(db_session, user_id=graph.dater_a.id, realtime=realtime)
 
-    result = await SendMessage.execute(graph.match, SendMessageData(body="live!"), db_session, deps)
+    result = await SendMessage.execute(graph.match, SendMessageData(body="live!"), db_session, deps.user, deps)
 
     # Broadcast was scheduled once, for THIS match, carrying the inserted message DTO.
     realtime.publish_message_after_commit.assert_called_once()
@@ -177,7 +177,7 @@ async def test_send_message_truncates_long_preview(graph: DomainGraph, db_sessio
     push = MagicMock(send=AsyncMock())
     deps = _deps(db_session, user_id=graph.dater_a.id, push=push)
     long_body = "x" * 200
-    await SendMessage.execute(graph.match, SendMessageData(body=long_body), db_session, deps)
+    await SendMessage.execute(graph.match, SendMessageData(body=long_body), db_session, deps.user, deps)
 
     _token, _title, body = push.send.await_args.args
     # The preview truncates to 77 chars + ellipsis when the body exceeds 80.
@@ -188,16 +188,16 @@ async def test_send_message_skips_push_when_no_token(graph: DomainGraph, db_sess
     # dater_b has no push token by default -> push.send is not called.
     push = MagicMock(send=AsyncMock())
     deps = _deps(db_session, user_id=graph.dater_a.id, push=push)
-    await SendMessage.execute(graph.match, SendMessageData(body="hi"), db_session, deps)
+    await SendMessage.execute(graph.match, SendMessageData(body="hi"), db_session, deps.user, deps)
     push.send.assert_not_awaited()
 
 
 async def test_mark_messages_read_flips_inbound(graph: DomainGraph, db_session: AsyncSession) -> None:
     # The seeded message is inbound + unread for dater_b.
     deps = _deps(db_session, user_id=graph.dater_b.id)
-    assert MarkMessagesRead.is_available(graph.match, deps) is True
+    assert MarkMessagesRead.is_available(graph.match, deps.user, deps) is True
 
-    result = await MarkMessagesRead.execute(graph.match, EmptyActionData(), db_session, deps)
+    result = await MarkMessagesRead.execute(graph.match, EmptyActionData(), db_session, deps.user, deps)
     assert "1" in result.message
 
     refreshed = (await db_session.execute(select(Message).where(Message.id == graph.message.id))).scalar_one()
@@ -207,7 +207,7 @@ async def test_mark_messages_read_flips_inbound(graph: DomainGraph, db_session: 
 async def test_mark_messages_read_does_not_touch_own_outbound(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_a SENT the only message — marking read as the sender flips nothing.
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    result = await MarkMessagesRead.execute(graph.match, EmptyActionData(), db_session, deps)
+    result = await MarkMessagesRead.execute(graph.match, EmptyActionData(), db_session, deps.user, deps)
     assert "0" in result.message
 
     refreshed = (await db_session.execute(select(Message).where(Message.id == graph.message.id))).scalar_one()
@@ -221,9 +221,9 @@ async def test_send_message_denied_for_non_party(graph: DomainGraph, db_session:
     # dater_c is not on the match -> is_available is False, surfaced as
     # PermissionDenied by the action router before execute runs.
     deps = _deps(db_session, user_id=graph.dater_c.id)
-    assert SendMessage.is_available(graph.match, deps) is False
+    assert SendMessage.is_available(graph.match, deps.user, deps) is False
 
 
 async def test_mark_messages_read_denied_for_non_party(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert MarkMessagesRead.is_available(graph.match, deps) is False
+    assert MarkMessagesRead.is_available(graph.match, deps.user, deps) is False

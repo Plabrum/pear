@@ -175,7 +175,7 @@ async def test_create_profile_prompt_inserts(graph: DomainGraph, db_session: Asy
     deps = _deps(db_session, user_id=graph.dater_a.id)
     data = CreateProfilePromptData(promptTemplateId=template.id, answer="My answer")
 
-    result = await CreateProfilePrompt.execute(data, db_session, deps)
+    result = await CreateProfilePrompt.execute(data, db_session, deps.user, deps)
     assert result.created_id is not None
 
     prompt = (await db_session.execute(select(ProfilePrompt).where(ProfilePrompt.id == result.created_id))).scalar_one()
@@ -193,7 +193,7 @@ async def test_create_profile_prompt_no_dating_profile(db_session: AsyncSession)
     deps = _deps(db_session, user_id=fresh.id)
     data = CreateProfilePromptData(promptTemplateId=template.id, answer="x")
     with pytest.raises(DatingProfileNotFoundError):
-        await CreateProfilePrompt.execute(data, db_session, deps)
+        await CreateProfilePrompt.execute(data, db_session, deps.user, deps)
 
 
 # ── Actions: DeleteProfilePrompt ─────────────────────────────────────────────────
@@ -201,9 +201,9 @@ async def test_create_profile_prompt_no_dating_profile(db_session: AsyncSession)
 
 async def test_delete_profile_prompt_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps) is True
+    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps.user, deps) is True
 
-    result = await DeleteProfilePrompt.execute(graph.profile_prompt, EmptyActionData(), db_session, deps)
+    result = await DeleteProfilePrompt.execute(graph.profile_prompt, EmptyActionData(), db_session, deps.user, deps)
     assert result.message == "Prompt deleted"
     # Soft delete sets `deleted_at`; the production SELECT filter (installed in
     # factory.py) then hides it. The test harness doesn't install that filter, so
@@ -214,14 +214,14 @@ async def test_delete_profile_prompt_owner(graph: DomainGraph, db_session: Async
 async def test_delete_profile_prompt_denied_for_winger(graph: DomainGraph, db_session: AsyncSession) -> None:
     # A winger is not a dater -> is_available is False (gate denial before execute).
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps) is False
+    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps.user, deps) is False
 
 
 async def test_delete_profile_prompt_denied_for_non_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_b is a dater but doesn't own dater_a's prompt. Ownership now lives in
     # is_available (owner_id compare) -> not offered (a request would be 403).
     deps = _deps(db_session, user_id=graph.dater_b.id)
-    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps) is False
+    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps.user, deps) is False
 
 
 # ── Actions: CreatePromptResponse ────────────────────────────────────────────────
@@ -231,7 +231,7 @@ async def test_create_prompt_response_as_owner(graph: DomainGraph, db_session: A
     deps = _deps(db_session, user_id=graph.dater_a.id)
     data = CreatePromptResponseData(profilePromptId=graph.profile_prompt.id, message="self note")
 
-    result = await CreatePromptResponse.execute(data, db_session, deps)
+    result = await CreatePromptResponse.execute(data, db_session, deps.user, deps)
     assert result.created_id is not None
     row = (await db_session.execute(select(PromptResponse).where(PromptResponse.id == result.created_id))).scalar_one()
     assert row.user_id == graph.dater_a.id
@@ -243,7 +243,7 @@ async def test_create_prompt_response_as_active_wingperson(graph: DomainGraph, d
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
     data = CreatePromptResponseData(profilePromptId=graph.profile_prompt.id, message="winger note")
 
-    result = await CreatePromptResponse.execute(data, db_session, deps)
+    result = await CreatePromptResponse.execute(data, db_session, deps.user, deps)
     assert result.created_id is not None
 
 
@@ -251,7 +251,7 @@ async def test_create_prompt_response_as_match(graph: DomainGraph, db_session: A
     # dater_b is matched with dater_a -> may comment on dater_a's prompt.
     deps = _deps(db_session, user_id=graph.dater_b.id)
     data = CreatePromptResponseData(profilePromptId=graph.profile_prompt.id, message="match note")
-    result = await CreatePromptResponse.execute(data, db_session, deps)
+    result = await CreatePromptResponse.execute(data, db_session, deps.user, deps)
     assert result.created_id is not None
 
 
@@ -260,14 +260,14 @@ async def test_create_prompt_response_unrelated_403(graph: DomainGraph, db_sessi
     deps = _deps(db_session, user_id=graph.dater_c.id)
     data = CreatePromptResponseData(profilePromptId=graph.profile_prompt.id, message="nope")
     with pytest.raises(NotWingpersonOrMatchError):
-        await CreatePromptResponse.execute(data, db_session, deps)
+        await CreatePromptResponse.execute(data, db_session, deps.user, deps)
 
 
 async def test_create_prompt_response_missing_prompt_404(db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=uuid4())
     data = CreatePromptResponseData(profilePromptId=uuid4(), message="x")
     with pytest.raises(ProfilePromptNotFoundError):
-        await CreatePromptResponse.execute(data, db_session, deps)
+        await CreatePromptResponse.execute(data, db_session, deps.user, deps)
 
 
 # ── Actions: ApprovePromptResponse (state machine) ───────────────────────────────
@@ -279,9 +279,9 @@ async def test_approve_prompt_response_owner_transitions(graph: DomainGraph, db_
 
     # Adapter projects the pending booleans onto ApprovalState.
     assert adapt(response).state is ApprovalState.PENDING
-    assert ApprovePromptResponse.is_available(response, deps) is True
+    assert ApprovePromptResponse.is_available(response, deps.user, deps) is True
 
-    result = await ApprovePromptResponse.execute(response, EmptyActionData(), db_session, deps)
+    result = await ApprovePromptResponse.execute(response, EmptyActionData(), db_session, deps.user, deps)
     assert result.message == "Comment approved"
 
     refreshed = (await db_session.execute(select(PromptResponse).where(PromptResponse.id == response.id))).scalar_one()
@@ -304,14 +304,14 @@ async def test_approve_prompt_response_owner_transitions(graph: DomainGraph, db_
 async def test_approve_prompt_response_denied_for_winger(graph: DomainGraph, db_session: AsyncSession) -> None:
     # A winger may never approve -> is_available is False (gate denial).
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert ApprovePromptResponse.is_available(graph.prompt_response, deps) is False
+    assert ApprovePromptResponse.is_available(graph.prompt_response, deps.user, deps) is False
 
 
 async def test_approve_prompt_response_denied_for_non_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_b is a dater but doesn't own the prompt's profile. Ownership now lives
     # in is_available (profile_owner_id compare) -> not offered (a request -> 403).
     deps = _deps(db_session, user_id=graph.dater_b.id)
-    assert ApprovePromptResponse.is_available(graph.prompt_response, deps) is False
+    assert ApprovePromptResponse.is_available(graph.prompt_response, deps.user, deps) is False
 
 
 async def test_approve_prompt_response_not_available_when_already_approved(
@@ -321,7 +321,7 @@ async def test_approve_prompt_response_not_available_when_already_approved(
     await db_session.flush()
     deps = _deps(db_session, user_id=graph.dater_a.id)
     # Already approved -> not pending -> is_available is False.
-    assert ApprovePromptResponse.is_available(graph.prompt_response, deps) is False
+    assert ApprovePromptResponse.is_available(graph.prompt_response, deps.user, deps) is False
 
 
 # ── Actions: DeletePromptResponse ────────────────────────────────────────────────
@@ -331,9 +331,9 @@ async def test_delete_prompt_response_as_author(graph: DomainGraph, db_session: 
     # The winger authored the seeded response -> may delete it.
     response = graph.prompt_response
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    assert DeletePromptResponse.is_available(response, deps) is True
+    assert DeletePromptResponse.is_available(response, deps.user, deps) is True
 
-    result = await DeletePromptResponse.execute(response, EmptyActionData(), db_session, deps)
+    result = await DeletePromptResponse.execute(response, EmptyActionData(), db_session, deps.user, deps)
     assert result.message == "Comment deleted"
     # Soft delete sets `deleted_at` (the production SELECT filter then hides it).
     assert response.deleted_at is not None
@@ -343,13 +343,13 @@ async def test_delete_prompt_response_as_profile_owner(graph: DomainGraph, db_se
     # dater_a owns the prompt's profile -> may delete the winger's comment.
     response = graph.prompt_response
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    assert DeletePromptResponse.is_available(response, deps) is True
+    assert DeletePromptResponse.is_available(response, deps.user, deps) is True
 
-    result = await DeletePromptResponse.execute(response, EmptyActionData(), db_session, deps)
+    result = await DeletePromptResponse.execute(response, EmptyActionData(), db_session, deps.user, deps)
     assert result.message == "Comment deleted"
 
 
 async def test_delete_prompt_response_denied_for_unrelated(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_c is neither author nor profile owner -> is_available denies (-> 403).
     deps = _deps(db_session, user_id=graph.dater_c.id)
-    assert DeletePromptResponse.is_available(graph.prompt_response, deps) is False
+    assert DeletePromptResponse.is_available(graph.prompt_response, deps.user, deps) is False

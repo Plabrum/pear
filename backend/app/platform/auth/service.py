@@ -10,17 +10,13 @@ from app.domain.profiles.enums import UserRole
 from app.domain.profiles.models import Profile
 from app.platform.auth.enums import AuthProvider
 from app.platform.auth.models import AuthIdentity
-from app.platform.auth.principal import User
-from app.platform.auth.schemas import SessionOut, user_out_from_principal
-from app.platform.auth.tokens import TokenService
 from app.utils.deps import set_request_user
 
 
 class AuthService:
-    def __init__(self, db: AsyncSession, config: Config, tokens: TokenService):
+    def __init__(self, db: AsyncSession, config: Config):
         self.db = db
         self.config = config
-        self.tokens = tokens
 
     async def find_or_create_identity(
         self,
@@ -82,25 +78,8 @@ class AuthService:
         await self.db.flush()
         return profile
 
-    def _user_payload(self, profile: Profile) -> User:
-        return User.from_profile(profile)
-
-    async def issue_session(self, profile: Profile, *, device_info: str | None = None) -> SessionOut:
-        """Mint an access+refresh pair and assemble the session payload.
-
-        `refresh_tokens` has no RLS, so minting needs no escape; the access token is
-        stateless. No system mode in the auth request path.
-        """
-        access = self.tokens.issue_access_token(profile)
-        refresh = await self.tokens.mint_refresh_token(profile.id, device_info=device_info)
-        return SessionOut(
-            access_token=access,
-            refresh_token=refresh,
-            user=user_out_from_principal(self._user_payload(profile)),
-        )
-
     async def load_profile(self, profile_id: UUID) -> Profile | None:
-        """Load a profile by id (used by the middleware after token verification)."""
+        """Load a profile by id."""
         return await self.db.get(Profile, profile_id)
 
     @staticmethod
