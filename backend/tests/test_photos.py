@@ -20,7 +20,6 @@ from app.domain.photos.enums import PhotoApprovalState
 from app.domain.photos.exceptions import (
     DatingProfileNotFoundError,
     NotDaterOrWingpersonError,
-    PhotoNotFoundError,
 )
 from app.domain.photos.models import ProfilePhoto
 from app.domain.photos.queries import SuggestedPhotoRow, fetch_own_photos, fetch_suggested_photos
@@ -135,6 +134,7 @@ async def test_suggested_photos_honors_limit(graph: DomainGraph, db_session: Asy
     db_session.add(
         ProfilePhoto(
             dating_profile_id=graph.dating_profile_a.id,
+            owner_id=graph.dater_a.id,
             suggester_id=graph.winger.id,
             media_id=media.id,
             display_order=9,
@@ -276,10 +276,11 @@ async def test_approve_photo_unavailable_when_already_approved(graph: DomainGrap
 
 
 async def test_approve_photo_denied_for_non_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
-    # The winger (suggester) is not the owning dater; execute raises 404.
+    # The winger (suggester) is not the owning dater. Authorization now lives in
+    # is_available (owner_id compare), so the action is simply not offered — a
+    # request would surface as 403 from ActionGroup.trigger, never reach execute.
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
-    with pytest.raises(PhotoNotFoundError):
-        await ApprovePhoto.execute(graph.pending_photo, EmptyActionData(), db_session, deps)
+    assert ApprovePhoto.is_available(graph.pending_photo, deps) is False
 
 
 async def test_reject_photo_happy_path(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -304,6 +305,7 @@ async def test_delete_photo_by_owner(graph: DomainGraph, db_session: AsyncSessio
     deps = _deps(db_session, user_id=graph.dater_a.id)
     photo_id = graph.approved_photo.id
 
+    assert DeletePhoto.is_available(graph.approved_photo, deps) is True
     result = await DeletePhoto.execute(graph.approved_photo, EmptyActionData(), db_session, deps)
     assert result.message == "Photo deleted"
     assert await _get_photo(db_session, photo_id) is None
@@ -314,14 +316,15 @@ async def test_delete_photo_by_suggester(graph: DomainGraph, db_session: AsyncSe
     deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
     photo_id = graph.pending_photo.id
 
+    assert DeletePhoto.is_available(graph.pending_photo, deps) is True
     await DeletePhoto.execute(graph.pending_photo, EmptyActionData(), db_session, deps)
     assert await _get_photo(db_session, photo_id) is None
 
 
 async def test_delete_photo_denied_for_unrelated_user(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Neither owner nor suggester -> is_available denies (would be 403, not execute).
     deps = _deps(db_session, user_id=graph.dater_c.id)
-    with pytest.raises(PhotoNotFoundError):
-        await DeletePhoto.execute(graph.approved_photo, EmptyActionData(), db_session, deps)
+    assert DeletePhoto.is_available(graph.approved_photo, deps) is False
 
 
 # ── Actions: reorder ─────────────────────────────────────────────────────────────
@@ -331,6 +334,7 @@ async def test_reorder_photo_by_owner(graph: DomainGraph, db_session: AsyncSessi
     deps = _deps(db_session, user_id=graph.dater_a.id)
     data = ReorderPhotoData(displayOrder=5)
 
+    assert ReorderPhoto.is_available(graph.approved_photo, deps) is True
     result = await ReorderPhoto.execute(graph.approved_photo, data, db_session, deps)
     assert result.message == "Photo reordered"
     refreshed = await _get_photo(db_session, graph.approved_photo.id)
@@ -339,10 +343,9 @@ async def test_reorder_photo_by_owner(graph: DomainGraph, db_session: AsyncSessi
 
 
 async def test_reorder_photo_denied_for_non_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Not the owner -> is_available denies (would be 403, never reaches execute).
     deps = _deps(db_session, user_id=graph.dater_c.id)
-    data = ReorderPhotoData(displayOrder=5)
-    with pytest.raises(PhotoNotFoundError):
-        await ReorderPhoto.execute(graph.pending_photo, data, db_session, deps)
+    assert ReorderPhoto.is_available(graph.pending_photo, deps) is False
 
 
 # ── Matched viewer: approved photo URL under the viewer's OWN scope (no system) ──

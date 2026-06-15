@@ -334,6 +334,42 @@ async def test_suggest_happy(graph: DomainGraph, db_session: AsyncSession) -> No
     assert call.args[0] == "ExpoTokenA"
 
 
+async def test_suggest_duplicate_is_noop_no_push(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # A second suggestion on a pair that already has a decision row is a no-op
+    # conflict: insert_wing_suggestion's ON CONFLICT DO NOTHING writes nothing and
+    # returns False, so no duplicate row is created and the dater gets NO push.
+    graph.dater_a.push_token = "ExpoTokenA"
+    await db_session.flush()
+    deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
+    data = SuggestActionData(daterId=graph.dater_a.id, note="You two!")
+
+    await Suggest.execute(graph.dating_profile_c, data, db_session, deps)
+    _push(deps).assert_awaited_once()  # first suggestion pushes
+    _push(deps).reset_mock()
+
+    # Second, conflicting suggestion on the same (dater_a -> dater_c) pair.
+    again = SuggestActionData(daterId=graph.dater_a.id, note="Again!")
+    await Suggest.execute(graph.dating_profile_c, again, db_session, deps)
+
+    rows = (
+        (
+            await db_session.execute(
+                select(Decision).where(
+                    Decision.actor_id == graph.dater_a.id,
+                    Decision.recipient_id == graph.dater_c.id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    # Exactly one row, with the ORIGINAL note (DO NOTHING never overwrote it).
+    assert len(rows) == 1
+    assert rows[0].note == "You two!"
+    # The conflicting suggestion fired no push.
+    _push(deps).assert_not_awaited()
+
+
 async def test_suggest_gate_denied_not_wingperson(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_c is NOT a wingperson for dater_a -> 403 in execute, no row written.
     deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.WINGER)

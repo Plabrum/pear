@@ -208,24 +208,3 @@ async def is_matched_with(db: AsyncSession, viewer_id: UUID, other_user_id: UUID
         )
     ).first()
     return row is not None
-
-
-async def fetch_prompt_response_author(db: AsyncSession, response: PromptResponse) -> Profile | None:
-    """The author profile of a response (LEFT JOIN onto profiles)."""
-    return (await db.execute(select(Profile).where(Profile.id == response.user_id).limit(1))).scalar_one_or_none()
-
-
-async def is_response_profile_owner(db: AsyncSession, response: PromptResponse, owner_id: UUID) -> bool:
-    """Whether `owner_id` owns the dating profile the response's prompt belongs to."""
-    row = (
-        await db.execute(
-            select(DatingProfile.id)
-            .join(ProfilePrompt, ProfilePrompt.dating_profile_id == DatingProfile.id)
-            .where(
-                ProfilePrompt.id == response.profile_prompt_id,
-                DatingProfile.user_id == owner_id,
-            )
-            .limit(1)
-        )
-    ).first()
-    return row is not None

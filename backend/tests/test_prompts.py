@@ -135,6 +135,7 @@ async def test_authored_prompt_responses_honors_limit(graph: DomainGraph, db_ses
     db_session.add(
         PromptResponse(
             user_id=graph.winger.id,
+            profile_owner_id=graph.dater_a.id,
             profile_prompt_id=graph.profile_prompt.id,
             message="another comment",
             is_approved=False,
@@ -216,12 +217,11 @@ async def test_delete_profile_prompt_denied_for_winger(graph: DomainGraph, db_se
     assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps) is False
 
 
-async def test_delete_profile_prompt_wrong_owner_404(graph: DomainGraph, db_session: AsyncSession) -> None:
-    # dater_b is a dater (passes is_available) but doesn't own dater_a's prompt -> 404.
+async def test_delete_profile_prompt_denied_for_non_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # dater_b is a dater but doesn't own dater_a's prompt. Ownership now lives in
+    # is_available (owner_id compare) -> not offered (a request would be 403).
     deps = _deps(db_session, user_id=graph.dater_b.id)
-    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps) is True
-    with pytest.raises(ProfilePromptNotFoundError):
-        await DeleteProfilePrompt.execute(graph.profile_prompt, EmptyActionData(), db_session, deps)
+    assert DeleteProfilePrompt.is_available(graph.profile_prompt, deps) is False
 
 
 # ── Actions: CreatePromptResponse ────────────────────────────────────────────────
@@ -307,12 +307,11 @@ async def test_approve_prompt_response_denied_for_winger(graph: DomainGraph, db_
     assert ApprovePromptResponse.is_available(graph.prompt_response, deps) is False
 
 
-async def test_approve_prompt_response_wrong_owner_404(graph: DomainGraph, db_session: AsyncSession) -> None:
-    # dater_b is a dater (passes is_available) but doesn't own the prompt -> 404.
+async def test_approve_prompt_response_denied_for_non_owner(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # dater_b is a dater but doesn't own the prompt's profile. Ownership now lives
+    # in is_available (profile_owner_id compare) -> not offered (a request -> 403).
     deps = _deps(db_session, user_id=graph.dater_b.id)
-    assert ApprovePromptResponse.is_available(graph.prompt_response, deps) is True
-    with pytest.raises(ProfilePromptNotFoundError):
-        await ApprovePromptResponse.execute(graph.prompt_response, EmptyActionData(), db_session, deps)
+    assert ApprovePromptResponse.is_available(graph.prompt_response, deps) is False
 
 
 async def test_approve_prompt_response_not_available_when_already_approved(
@@ -350,9 +349,7 @@ async def test_delete_prompt_response_as_profile_owner(graph: DomainGraph, db_se
     assert result.message == "Comment deleted"
 
 
-async def test_delete_prompt_response_unrelated_404(graph: DomainGraph, db_session: AsyncSession) -> None:
-    # dater_c is neither author nor profile owner -> 404.
+async def test_delete_prompt_response_denied_for_unrelated(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # dater_c is neither author nor profile owner -> is_available denies (-> 403).
     deps = _deps(db_session, user_id=graph.dater_c.id)
-    assert DeletePromptResponse.is_available(graph.prompt_response, deps) is True
-    with pytest.raises(ProfilePromptNotFoundError):
-        await DeletePromptResponse.execute(graph.prompt_response, EmptyActionData(), db_session, deps)
+    assert DeletePromptResponse.is_available(graph.prompt_response, deps) is False

@@ -13,6 +13,7 @@ from sqlalchemy import (
     literal_column,
     or_,
     select,
+    true,
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -195,10 +196,17 @@ async def _fetch_dater_context(
     photos = photos_array_expr()
 
     # The pending winger-suggestion for (viewer -> candidate): wing note, suggester
-    # id, suggester chosen name. Each is an independent correlated scalar subquery
-    # (NULL when there is no pending suggestion).
-    wing_note_sq = (
-        select(Decision.note)
+    # id, suggester chosen name — all three share the identical predicate, so a
+    # single LEFT JOIN LATERAL surfaces them in one index probe (NULL columns when
+    # there is no pending suggestion). The suggester `profiles` join is folded in.
+    suggester = aliased(Profile, name="suggester")
+    pending = (
+        select(
+            Decision.note.label("wing_note"),
+            Decision.suggested_by.label("suggested_by"),
+            suggester.chosen_name.label("suggester_name"),
+        )
+        .outerjoin(suggester, suggester.id == Decision.suggested_by)
         .where(
             Decision.actor_id == viewer_id,
             Decision.recipient_id == DatingProfile.user_id,
@@ -206,34 +214,7 @@ async def _fetch_dater_context(
             Decision.suggested_by.is_not(None),
         )
         .limit(1)
-        .correlate(DatingProfile)
-        .scalar_subquery()
-    )
-    suggested_by_sq = (
-        select(Decision.suggested_by)
-        .where(
-            Decision.actor_id == viewer_id,
-            Decision.recipient_id == DatingProfile.user_id,
-            Decision.decision.is_(None),
-            Decision.suggested_by.is_not(None),
-        )
-        .limit(1)
-        .correlate(DatingProfile)
-        .scalar_subquery()
-    )
-    suggester_name_sq = (
-        select(Profile.chosen_name)
-        .select_from(Decision)
-        .join(Profile, Profile.id == Decision.suggested_by)
-        .where(
-            Decision.actor_id == viewer_id,
-            Decision.recipient_id == DatingProfile.user_id,
-            Decision.decision.is_(None),
-            Decision.suggested_by.is_not(None),
-        )
-        .limit(1)
-        .correlate(DatingProfile)
-        .scalar_subquery()
+        .lateral("pending_suggestion")
     )
 
     filters = build_preference_filters(vdp, decided_actor_id=viewer_id)
@@ -305,15 +286,16 @@ async def _fetch_dater_context(
             DatingProfile.dating_status.label("dating_status"),
             DatingProfile.interests.label("interests"),
             photos.label("photos"),
-            wing_note_sq.label("wing_note"),
-            suggested_by_sq.label("suggested_by"),
-            suggester_name_sq.label("suggester_name"),
+            pending.c.wing_note.label("wing_note"),
+            pending.c.suggested_by.label("suggested_by"),
+            pending.c.suggester_name.label("suggester_name"),
         )
         .select_from(DatingProfile)
         .join(Profile, Profile.id == DatingProfile.user_id)
         .join(vdp, vdp.user_id == viewer_id)
+        .outerjoin(pending, true())
         .where(*filters)
-        .order_by(desc(suggested_by_sq.is_not(None)), desc(DatingProfile.created_at))
+        .order_by(desc(pending.c.suggested_by.is_not(None)), desc(DatingProfile.created_at))
         .limit(page_size)
         .offset(page_offset)
     )

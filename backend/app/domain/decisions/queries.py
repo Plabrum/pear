@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Row, and_, desc, exists, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -30,23 +31,18 @@ async def upsert_direct_decision(
     Upserts on (actor_id, recipient_id). Match formation is the action's
     on-approve side-effect (see `actions.py`).
     """
-    existing = (
-        await db.execute(
-            select(Decision)
-            .where(
-                and_(
-                    Decision.actor_id == actor_id,
-                    Decision.recipient_id == recipient_id,
-                )
-            )
-            .limit(1)
+    stmt = (
+        pg_insert(Decision)
+        .values(actor_id=actor_id, recipient_id=recipient_id, decision=decision)
+        .on_conflict_do_update(
+            constraint="unique_actor_recipient",
+            set_={"decision": pg_insert(Decision).excluded.decision},
         )
-    ).scalar_one_or_none()
-
-    if existing is not None:
-        existing.decision = decision
-    else:
-        db.add(Decision(actor_id=actor_id, recipient_id=recipient_id, decision=decision))
+        .returning(Decision)
+    )
+    # populate_existing syncs the identity map so a same-transaction entity re-read
+    # sees the upserted decision (RETURNING refreshes the row we just wrote).
+    await db.execute(stmt, execution_options={"populate_existing": True})
     await db.flush()
 
 
@@ -68,32 +64,21 @@ async def insert_wing_suggestion(
     dater already decided on / was already suggested this recipient), no row is
     written. Returns True only on a genuinely new insert.
     """
-    existing = (
-        await db.execute(
-            select(Decision.id)
-            .where(
-                and_(
-                    Decision.actor_id == dater_id,
-                    Decision.recipient_id == recipient_id,
-                )
-            )
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    if existing is not None:
-        return False
-
-    db.add(
-        Decision(
+    stmt = (
+        pg_insert(Decision)
+        .values(
             actor_id=dater_id,
             recipient_id=recipient_id,
             suggested_by=winger_id,
             decision=decision,
             note=note,
         )
+        .on_conflict_do_nothing(constraint="unique_actor_recipient")
+        .returning(Decision.id)
     )
+    inserted = (await db.execute(stmt)).scalar_one_or_none()
     await db.flush()
-    return True
+    return inserted is not None
 
 
 # ── Mutual-match lookup + match formation ─────────────────────────────────────
