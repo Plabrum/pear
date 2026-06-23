@@ -8,7 +8,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.dating_profiles.actions import DeclineForDater, Like, Pass, Report, Suggest
+from app.domain.dating_profiles.actions import (
+    DatingProfileActionKey,
+    DeclineForDater,
+    Like,
+    Pass,
+    Report,
+    Suggest,
+    dating_profile_swipe_actions,
+)
 from app.domain.dating_profiles.enums import City, DatingStatus
 from app.domain.dating_profiles.exceptions import CannotSuggestSelfError
 from app.domain.dating_profiles.queries import (
@@ -23,8 +31,10 @@ from app.domain.decisions.models import Decision
 from app.domain.decisions.queries import find_mutual_match
 from app.domain.profiles.enums import Gender
 from app.domain.reports.models import ProfileReport
-from app.platform.actions.base import EmptyActionData
+from app.platform.actions.base import ActionGroup, EmptyActionData
 from app.platform.actions.deps import ActionDeps
+from app.platform.actions.enums import ActionGroupType
+from app.platform.actions.schemas import ActionDTO
 from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
@@ -54,6 +64,20 @@ def _deps(session: AsyncSession, *, user_id, role: Role = Role.DATER) -> ActionD
 
 def _push(deps: ActionDeps) -> AsyncMock:
     return cast(AsyncMock, deps.push.send)
+
+
+def _swipe_group() -> ActionGroup:
+    """The swipe action group (importing actions.py has registered it)."""
+    return dating_profile_swipe_actions
+
+
+def _action_keys(dtos: list[ActionDTO]) -> set[str]:
+    """The bare action_key suffixes of a hydrated `actions` list.
+
+    Each `ActionDTO.action` is `dating_profile_swipe_actions__<key>`; strip the
+    `{group}__` prefix to compare against `DatingProfileActionKey` values.
+    """
+    return {dto.action.split("__", 1)[1] for dto in dtos}
 
 
 async def _normalize_ages(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -101,7 +125,8 @@ async def test_swipe_row_maps_to_camel_case(graph: DomainGraph, db_session: Asyn
     await _normalize_ages(graph, db_session)
     rows = await fetch_swipe_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)
     suggested = next(r for r in rows if r.user_id == graph.dater_b.id)
-    dto = await row_to_swipe_profile(suggested, local_media())
+    deps = _deps(db_session, user_id=graph.dater_a.id)
+    dto = await row_to_swipe_profile(suggested, local_media(), _swipe_group(), deps)
 
     assert dto.profileId == graph.dating_profile_b.id
     assert dto.userId == graph.dater_b.id
@@ -112,6 +137,72 @@ async def test_swipe_row_maps_to_camel_case(graph: DomainGraph, db_session: Asyn
     assert dto.suggestedBy == graph.winger.id
     assert dto.suggesterName == graph.winger.chosen_name
     assert dto.wingNote == graph.suggestion.note
+
+
+# ── action hydration on the swipe read ───────────────────────────────────────
+
+
+async def test_swipe_row_hydrates_dater_actions(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # A dater viewing a candidate (other profile) sees the dater gestures: like,
+    # pass, report. The winger-only gestures (suggest, decline) are role-gated off.
+    await _normalize_ages(graph, db_session)
+    rows = await fetch_swipe_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)
+    candidate = next(r for r in rows if r.user_id == graph.dater_b.id)
+    deps = _deps(db_session, user_id=graph.dater_a.id, role=Role.DATER)
+    dto = await row_to_swipe_profile(candidate, local_media(), _swipe_group(), deps)
+
+    assert _action_keys(dto.actions) == {
+        DatingProfileActionKey.LIKE,
+        DatingProfileActionKey.PASS,
+        DatingProfileActionKey.REPORT,
+    }
+    # Every hydrated action belongs to this group and is available (not disabled).
+    for a in dto.actions:
+        assert a.action_group_type == ActionGroupType.DATING_PROFILE_SWIPE_ACTIONS
+        assert a.available is True
+        assert a.disabled_reason is None
+
+
+async def test_swipe_row_hydrates_winger_actions(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # A winger swiping their dater's pool (daterId context) sees the winger gestures:
+    # suggest, decline, report. The dater gestures (like, pass) are role-gated off.
+    # Active-wingperson is enforced by RLS at execute, NOT in is_available, so the
+    # winger sees suggest/decline regardless.
+    await _normalize_ages(graph, db_session)
+    rows = await fetch_swipe_pool(
+        db_session,
+        viewer_id=graph.winger.id,
+        page_size=20,
+        page_offset=0,
+        filter_dater_id=graph.dater_a.id,
+    )
+    candidate = next(r for r in rows if r.user_id == graph.dater_b.id)
+    deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
+    dto = await row_to_swipe_profile(candidate, local_media(), _swipe_group(), deps)
+
+    assert _action_keys(dto.actions) == {
+        DatingProfileActionKey.SUGGEST,
+        DatingProfileActionKey.DECLINE,
+        DatingProfileActionKey.REPORT,
+    }
+
+
+async def test_swipe_route_hydrates_actions(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # The route loop resolves the group once and hydrates every row. Mirror it: every
+    # returned card carries the dater gestures, gated against the per-row scalar stub.
+    await _normalize_ages(graph, db_session)
+    rows = await fetch_swipe_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)
+    group = _swipe_group()
+    deps = _deps(db_session, user_id=graph.dater_a.id, role=Role.DATER)
+    dtos = [await row_to_swipe_profile(r, local_media(), group, deps) for r in rows]
+
+    assert dtos  # the dater has a non-empty pool
+    for dto in dtos:
+        assert _action_keys(dto.actions) == {
+            DatingProfileActionKey.LIKE,
+            DatingProfileActionKey.PASS,
+            DatingProfileActionKey.REPORT,
+        }
 
 
 async def test_swipe_pool_excludes_already_decided(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -440,7 +531,7 @@ async def test_report_inserts_report_and_declines(graph: DomainGraph, db_session
     data = ReportActionData(reason="Inappropriate photos")
     result = await Report.execute(graph.dating_profile_c, data, db_session, deps.user, deps)
     assert result.message == "Report filed"
-    assert "decisions" in result.invalidate_queries
+    assert "/decisions" in result.invalidate_queries
 
     report = (
         await db_session.execute(

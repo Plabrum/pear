@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
+from app.platform.actions.schemas import ActionableList
 from app.platform.base.schemas import BaseSchema
 
 # ── Templates ──────────────────────────────────────────────────────────────────
@@ -22,7 +23,7 @@ class PromptResponseAuthor(BaseSchema):
     avatarUrl: str | None
 
 
-class PromptResponse(BaseSchema):
+class PromptResponse(ActionableList):
     id: UUID
     profilePromptId: UUID
     message: str
@@ -56,7 +57,7 @@ AuthoredPromptResponsesResponse = list[AuthoredPromptResponse]
 # ── Profile prompts (a dater's chosen prompt + answer) ───────────────────────────
 
 
-class ProfilePrompt(BaseSchema):
+class ProfilePrompt(ActionableList):
     id: UUID
     datingProfileId: UUID
     answer: str

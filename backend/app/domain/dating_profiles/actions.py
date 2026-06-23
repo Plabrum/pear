@@ -65,7 +65,7 @@ class DatingProfileActionKey(StrEnum):
 
 dating_profile_swipe_actions = action_group_factory(
     ActionGroupType.DATING_PROFILE_SWIPE_ACTIONS,
-    default_invalidation="dating_profiles",
+    default_invalidation="/dating-profiles/swipe",
     model_type=DatingProfile,
 )
 
@@ -121,7 +121,13 @@ class Like(BaseObjectAction[DatingProfile, EmptyActionData]):
             )
         return ActionExecutionResponse(
             message="It's a match!" if fresh_match else "Liked",
-            invalidate_queries=["decisions", "matches", "dating_profiles"],
+            invalidate_queries=[
+                "/decisions",
+                "/winger-tabs",
+                "/matches",
+                "/conversations",
+                "/dating-profiles/me",
+            ],
             # Non-null => the client shows the match overlay. The real match id is
             # not known here (the task creates the row); a sentinel preserves the
             # existing `created_id != null` contract without forging a match row.
@@ -156,7 +162,7 @@ class Pass(BaseObjectAction[DatingProfile, EmptyActionData]):
         await upsert_direct_decision(transaction, user.id, obj.user_id, DecisionType.DECLINED)
         return ActionExecutionResponse(
             message="Passed",
-            invalidate_queries=["decisions", "dating_profiles"],
+            invalidate_queries=["/decisions", "/winger-tabs", "/dating-profiles/me"],
         )
 
 
@@ -228,7 +234,7 @@ class Suggest(BaseObjectAction[DatingProfile, SuggestActionData]):
 
         return ActionExecutionResponse(
             message="Suggestion created",
-            invalidate_queries=["decisions", "pending-suggestions"],
+            invalidate_queries=["/decisions", "/winger-tabs"],
         )
 
 
@@ -276,7 +282,7 @@ class DeclineForDater(BaseObjectAction[DatingProfile, DeclineForDaterData]):
 
         return ActionExecutionResponse(
             message="Declined",
-            invalidate_queries=["decisions", "pending-suggestions"],
+            invalidate_queries=["/decisions", "/winger-tabs"],
         )
 
 
@@ -316,5 +322,10 @@ class Report(BaseObjectAction[DatingProfile, ReportActionData]):
         await upsert_decline_decision(transaction, reporter_id, reported_id)
         return ActionExecutionResponse(
             message="Report filed",
-            invalidate_queries=["reports", "decisions", "dating_profiles"],
+            invalidate_queries=[
+                "/reports",
+                "/decisions",
+                "/winger-tabs",
+                "/dating-profiles/me",
+            ],
         )

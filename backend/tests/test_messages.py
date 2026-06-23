@@ -6,21 +6,32 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.messages.actions import MarkMessagesRead, SendMessage
+from app.domain.messages.actions import (
+    MarkMessagesRead,
+    MessageActionKey,
+    SendMessage,
+)
 from app.domain.messages.models import Message
 from app.domain.messages.queries import (
     fetch_conversations,
     fetch_messages_for_match,
     is_viewer_in_match,
 )
-from app.domain.messages.schemas import SendMessageData
+from app.domain.messages.schemas import Message as MessageDTO, SendMessageData
 from app.domain.messages.transformers import row_to_conversation, row_to_message
 from app.platform.actions.base import EmptyActionData
 from app.platform.actions.deps import ActionDeps
+from app.platform.actions.enums import ActionGroupType
+from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import DomainGraph
+
+# The Match-bound MESSAGE_ACTIONS group keys, as they appear on each ActionDTO.action
+# ("{group}__{key}"). Conversations hydrate exactly these for a viewer who is a party.
+_SEND_KEY = f"{ActionGroupType.MESSAGE_ACTIONS.value}__{MessageActionKey.SEND.value}"
+_MARK_READ_KEY = f"{ActionGroupType.MESSAGE_ACTIONS.value}__{MessageActionKey.MARK_READ.value}"
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
 
@@ -86,8 +97,10 @@ async def test_list_messages_pagination(graph: DomainGraph, db_session: AsyncSes
 
 
 async def test_list_conversations(graph: DomainGraph, db_session: AsyncSession) -> None:
+    group = resolve_group(ActionGroupType.MESSAGE_ACTIONS)
+    deps = _deps(db_session, user_id=graph.dater_a.id)
     rows = await fetch_conversations(db_session, graph.dater_a.id)
-    dtos = [row_to_conversation(r) for r in rows]
+    dtos = [row_to_conversation(r, graph.dater_a.id, group, deps) for r in rows]
 
     # dater_a is party to exactly one match (with dater_b).
     assert len(dtos) == 1
@@ -106,12 +119,52 @@ async def test_list_conversations(graph: DomainGraph, db_session: AsyncSession) 
 
 
 async def test_list_conversations_unread_count_for_recipient(graph: DomainGraph, db_session: AsyncSession) -> None:
+    group = resolve_group(ActionGroupType.MESSAGE_ACTIONS)
+    deps = _deps(db_session, user_id=graph.dater_b.id)
     # The seeded message is inbound for dater_b (sender is dater_a) and unread.
     rows = await fetch_conversations(db_session, graph.dater_b.id)
-    dtos = [row_to_conversation(r) for r in rows]
+    dtos = [row_to_conversation(r, graph.dater_b.id, group, deps) for r in rows]
     assert len(dtos) == 1
     assert dtos[0].other.id == graph.dater_a.id
     assert dtos[0].unreadCount == 1
+
+
+# ── Action hydration on reads ────────────────────────────────────────────────────
+
+
+async def test_list_conversations_hydrates_match_actions(graph: DomainGraph, db_session: AsyncSession) -> None:
+    """Each conversation a viewer is party to carries the Match-bound actions they may
+    take on it: send + mark_read. The DTOs are built from a transient `Match` stub
+    (no DB round-trip) and the gate passes because the viewer is one of the parties."""
+    group = resolve_group(ActionGroupType.MESSAGE_ACTIONS)
+    deps = _deps(db_session, user_id=graph.dater_a.id)
+    rows = await fetch_conversations(db_session, graph.dater_a.id)
+    dtos = [row_to_conversation(r, graph.dater_a.id, group, deps) for r in rows]
+
+    assert len(dtos) == 1
+    action_keys = {a.action for a in dtos[0].actions}
+    assert action_keys == {_SEND_KEY, _MARK_READ_KEY}
+    # Every hydrated action is bound to the MESSAGE_ACTIONS group.
+    assert all(a.action_group_type == ActionGroupType.MESSAGE_ACTIONS for a in dtos[0].actions)
+    # The viewer is a party, so the gate marks them available (not disabled).
+    assert all(a.available for a in dtos[0].actions)
+    assert all(a.disabled_reason is None for a in dtos[0].actions)
+
+
+async def test_message_dto_has_no_actions_field() -> None:
+    """Per-message actions are meaningless — the group is Match-bound, not Message-bound.
+    The wire `Message` schema must NOT carry an `actions` field (it doesn't subclass
+    Actionable)."""
+    fields = MessageDTO.__struct_fields__
+    assert "actions" not in fields
+
+
+async def test_list_messages_dtos_have_no_actions(graph: DomainGraph, db_session: AsyncSession) -> None:
+    """GET /matches/{matchId}/messages hydrates no per-message actions."""
+    rows = await fetch_messages_for_match(db_session, graph.match.id, 50, 0)
+    dtos = [row_to_message(r) for r in rows]
+    assert dtos
+    assert all(not hasattr(d, "actions") for d in dtos)
 
 
 # ── Actions: happy path ─────────────────────────────────────────────────────────

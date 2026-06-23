@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { ProfilesSchemasPromptResponseAuthor } from './profilesSchemasPromptResponseAuthor';
 
 export interface OwnPromptResponse {
@@ -13,4 +14,5 @@ export interface OwnPromptResponse {
   userId: string;
   createdAt: string;
   author: ProfilesSchemasPromptResponseAuthor | null;
+  actions?: ActionDTO[];
 }

@@ -16,6 +16,7 @@ from app.domain.contacts.schemas import (
 )
 from app.domain.dating_profiles.enums import Interest
 from app.domain.profiles.enums import Gender
+from app.platform.actions.schemas import ActionDTO
 from app.platform.media.client import BaseMediaClient
 
 
@@ -81,7 +82,7 @@ class WingingForTabRow:
 # ── Row -> struct mappers ────────────────────────────────────────────────────
 
 
-def row_to_wingperson(row: WingpersonRow, media: BaseMediaClient) -> Wingperson:
+def row_to_wingperson(row: WingpersonRow, media: BaseMediaClient, actions: list[ActionDTO] | None = None) -> Wingperson:
     return Wingperson(
         id=row.id,
         createdAt=_iso(row.created_at),
@@ -95,14 +96,18 @@ def row_to_wingperson(row: WingpersonRow, media: BaseMediaClient) -> Wingperson:
             if row.winger_id is not None
             else None
         ),
+        actions=actions or [],
     )
 
 
-def row_to_incoming_invitation(row: IncomingInvitationRow) -> IncomingInvitation:
+def row_to_incoming_invitation(
+    row: IncomingInvitationRow, actions: list[ActionDTO] | None = None
+) -> IncomingInvitation:
     return IncomingInvitation(
         id=row.id,
         createdAt=_iso(row.created_at),
         dater=(DaterSummary(id=row.dater_id, chosenName=row.dater_chosen_name) if row.dater_id is not None else None),
+        actions=actions or [],
     )
 
 
@@ -124,7 +129,7 @@ def row_to_winging_for(row: WingingForDaterRow, media: BaseMediaClient) -> Wingi
     )
 
 
-def row_to_sent_invitation(row: SentInvitationRow) -> SentInvitation:
+def row_to_sent_invitation(row: SentInvitationRow, actions: list[ActionDTO] | None = None) -> SentInvitation:
     return SentInvitation(
         id=row.id,
         createdAt=_iso(row.created_at),
@@ -132,6 +137,7 @@ def row_to_sent_invitation(row: SentInvitationRow) -> SentInvitation:
         winger=(
             DaterSummary(id=row.winger_id, chosenName=row.winger_chosen_name) if row.winger_id is not None else None
         ),
+        actions=actions or [],
     )
 
 

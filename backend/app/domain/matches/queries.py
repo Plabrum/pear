@@ -54,6 +54,10 @@ async def fetch_matches(db: AsyncSession, viewer_id: UUID) -> list[MatchRow]:
                 Match.created_at,
                 has_messages_expr,
                 other_id_expr,
+                # Both participant ids carry through so the transformer can build a
+                # transient Match stub for the MESSAGE_ACTIONS gate (no second query).
+                Match.user_a_id,
+                Match.user_b_id,
                 Profile.chosen_name,
                 Profile.date_of_birth,
                 age_expr,
@@ -75,6 +79,8 @@ async def fetch_matches(db: AsyncSession, viewer_id: UUID) -> list[MatchRow]:
             created_at=created_at,
             has_messages=bool(has_messages),
             other_user_id=other_user_id,
+            user_a_id=user_a_id,
+            user_b_id=user_b_id,
             chosen_name=chosen_name,
             date_of_birth=date_of_birth,
             age=int(age) if age is not None else None,
@@ -88,6 +94,8 @@ async def fetch_matches(db: AsyncSession, viewer_id: UUID) -> list[MatchRow]:
             created_at,
             has_messages,
             other_user_id,
+            user_a_id,
+            user_b_id,
             chosen_name,
             date_of_birth,
             age,

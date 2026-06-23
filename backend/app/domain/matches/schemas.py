@@ -3,6 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from app.domain.dating_profiles.enums import City, Interest
+from app.platform.actions.schemas import ActionableList
 from app.platform.base.schemas import BaseSchema
 
 # ── GET /matches ─────────────────────────────────────────────────────────────
@@ -19,7 +20,7 @@ class MatchSummaryOther(BaseSchema):
     firstPhoto: str | None
 
 
-class MatchSummary(BaseSchema):
+class MatchSummary(ActionableList):
     matchId: UUID
     createdAt: str
     hasMessages: bool

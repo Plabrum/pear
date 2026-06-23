@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { City } from './city';
 import type { DatingStatus } from './datingStatus';
 import type { Gender } from './gender';
@@ -24,4 +25,5 @@ export interface SwipeProfile {
   wingNote: string | null;
   suggestedBy: string | null;
   suggesterName: string | null;
+  actions?: ActionDTO[];
 }

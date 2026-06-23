@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { MatchSummaryOther } from './matchSummaryOther';
 
 export interface MatchSummary {
@@ -11,4 +12,5 @@ export interface MatchSummary {
   createdAt: string;
   hasMessages: boolean;
   other: MatchSummaryOther;
+  actions?: ActionDTO[];
 }

@@ -21,6 +21,9 @@ from app.domain.profiles.schemas import (
     PublicProfilePrompt,
 )
 from app.domain.prompts.models import ProfilePrompt, PromptResponse
+from app.platform.actions.base import ActionGroup
+from app.platform.actions.deps import ActionDeps
+from app.platform.actions.hydrate import actions_for
 
 # `url_by_media` maps a Media id -> its resolved (presigned/public) URL. The route
 # batches one MediaService resolve over every avatar + photo media id, then hands
@@ -39,8 +42,8 @@ def _resolve(media_id: UUID | None, url_by_media: UrlByMedia) -> str | None:
     return url_by_media.get(media_id) if media_id is not None else None
 
 
-def row_to_profile(row: ProfileModel, url_by_media: UrlByMedia) -> Profile:
-    return Profile(
+def row_to_profile(row: ProfileModel, url_by_media: UrlByMedia, group: ActionGroup, deps: ActionDeps) -> Profile:
+    dto = Profile(
         id=row.id,
         chosenName=row.chosen_name,
         avatarUrl=_resolve(row.avatar_media_id, url_by_media),
@@ -50,10 +53,18 @@ def row_to_profile(row: ProfileModel, url_by_media: UrlByMedia) -> Profile:
         role=row.role,
         pushToken=row.push_token,
     )
+    dto.actions = actions_for(group, deps, row)
+    return dto
 
 
-def _photo_to_own(photo: ProfilePhoto, suggester_name: str | None, url_by_media: UrlByMedia) -> OwnProfilePhoto:
-    return OwnProfilePhoto(
+def _photo_to_own(
+    photo: ProfilePhoto,
+    suggester_name: str | None,
+    url_by_media: UrlByMedia,
+    photo_group: ActionGroup,
+    deps: ActionDeps,
+) -> OwnProfilePhoto:
+    dto = OwnProfilePhoto(
         id=photo.id,
         storageUrl=_resolve(photo.media_id, url_by_media) or "",
         displayOrder=photo.display_order,
@@ -63,6 +74,8 @@ def _photo_to_own(photo: ProfilePhoto, suggester_name: str | None, url_by_media:
             PhotoSuggester(id=photo.suggester_id, chosenName=suggester_name) if photo.suggester_id is not None else None
         ),
     )
+    dto.actions = actions_for(photo_group, deps, photo)
+    return dto
 
 
 def _prompt_to_own(
@@ -70,32 +83,39 @@ def _prompt_to_own(
     question: str,
     responses: list[tuple[PromptResponse, ProfileModel | None]],
     url_by_media: UrlByMedia,
+    prompt_group: ActionGroup,
+    response_group: ActionGroup,
+    deps: ActionDeps,
 ) -> OwnProfilePrompt:
-    return OwnProfilePrompt(
+    mapped_responses: list[OwnPromptResponse] = []
+    for response, author in responses:
+        response_dto = OwnPromptResponse(
+            id=response.id,
+            message=response.message,
+            isApproved=response.is_approved,
+            userId=response.user_id,
+            createdAt=_iso(response.created_at) or "",
+            author=(
+                PromptResponseAuthor(
+                    id=author.id,
+                    chosenName=author.chosen_name,
+                    avatarUrl=_resolve(author.avatar_media_id, url_by_media),
+                )
+                if author is not None
+                else None
+            ),
+        )
+        response_dto.actions = actions_for(response_group, deps, response)
+        mapped_responses.append(response_dto)
+    dto = OwnProfilePrompt(
         id=prompt.id,
         answer=prompt.answer,
         createdAt=_iso(prompt.created_at) or "",
         template=PromptTemplateRef(id=prompt.prompt_template_id, question=question),
-        responses=[
-            OwnPromptResponse(
-                id=response.id,
-                message=response.message,
-                isApproved=response.is_approved,
-                userId=response.user_id,
-                createdAt=_iso(response.created_at) or "",
-                author=(
-                    PromptResponseAuthor(
-                        id=author.id,
-                        chosenName=author.chosen_name,
-                        avatarUrl=_resolve(author.avatar_media_id, url_by_media),
-                    )
-                    if author is not None
-                    else None
-                ),
-            )
-            for response, author in responses
-        ],
+        responses=mapped_responses,
     )
+    dto.actions = actions_for(prompt_group, deps, prompt)
+    return dto
 
 
 def compute_ripeness(
@@ -144,10 +164,15 @@ def dating_profile_to_own(
     photos: PhotoBundle,
     prompts: PromptBundle,
     url_by_media: UrlByMedia,
+    dating_profile_group: ActionGroup,
+    photo_group: ActionGroup,
+    prompt_group: ActionGroup,
+    response_group: ActionGroup,
+    deps: ActionDeps,
 ) -> OwnDatingProfile:
-    mapped_photos = [_photo_to_own(photo, name, url_by_media) for photo, name in photos]
-    mapped_prompts = [_prompt_to_own(p, q, r, url_by_media) for p, q, r in prompts]
-    return OwnDatingProfile(
+    mapped_photos = [_photo_to_own(photo, name, url_by_media, photo_group, deps) for photo, name in photos]
+    mapped_prompts = [_prompt_to_own(p, q, r, url_by_media, prompt_group, response_group, deps) for p, q, r in prompts]
+    dto = OwnDatingProfile(
         id=base.id,
         userId=base.user_id,
         bio=base.bio,
@@ -166,6 +191,9 @@ def dating_profile_to_own(
         prompts=mapped_prompts,
         ripeness=compute_ripeness(mapped_photos, mapped_prompts, base.bio, list(base.interests), base.city),
     )
+    # base -> DATING_PROFILE_ACTIONS (the EDIT group, not the swipe group).
+    dto.actions = actions_for(dating_profile_group, deps, base)
+    return dto
 
 
 def bundle_to_public_profile(
@@ -174,6 +202,8 @@ def bundle_to_public_profile(
     photos: PhotoBundle,
     prompts: PromptBundle,
     url_by_media: UrlByMedia,
+    swipe_group: ActionGroup,
+    deps: ActionDeps,
 ) -> PublicProfile:
     # The query already restricts a public bundle to APPROVED photos, so resolving
     # every one here cannot leak a pending/rejected image.
@@ -187,29 +217,31 @@ def bundle_to_public_profile(
         )
         for photo, _ in photos
     ]
+    dating_profile: PublicDatingProfile | None = None
+    if base is not None:
+        dating_profile = PublicDatingProfile(
+            id=base.id,
+            bio=base.bio,
+            city=base.city,
+            interests=list(base.interests),
+            religion=base.religion,
+            photos=public_photos,
+            prompts=[
+                PublicProfilePrompt(
+                    id=prompt.id,
+                    answer=prompt.answer,
+                    createdAt=_iso(prompt.created_at) or "",
+                    template=PromptTemplateRef(id=prompt.prompt_template_id, question=question),
+                )
+                for prompt, question, _ in prompts
+            ],
+        )
+        # The swipe group is bound to DatingProfile, so its actions (like/pass/
+        # suggest/decline/report) belong on the nested PublicDatingProfile.
+        dating_profile.actions = actions_for(swipe_group, deps, base)
     return PublicProfile(
         id=profile.id,
         chosenName=profile.chosen_name,
         avatarUrl=_resolve(profile.avatar_media_id, url_by_media),
-        datingProfile=(
-            PublicDatingProfile(
-                id=base.id,
-                bio=base.bio,
-                city=base.city,
-                interests=list(base.interests),
-                religion=base.religion,
-                photos=public_photos,
-                prompts=[
-                    PublicProfilePrompt(
-                        id=prompt.id,
-                        answer=prompt.answer,
-                        createdAt=_iso(prompt.created_at) or "",
-                        template=PromptTemplateRef(id=prompt.prompt_template_id, question=question),
-                    )
-                    for prompt, question, _ in prompts
-                ],
-            )
-            if base is not None
-            else None
-        ),
+        datingProfile=dating_profile,
     )

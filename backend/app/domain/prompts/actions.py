@@ -51,13 +51,13 @@ class PromptResponseActionKey(StrEnum):
 
 profile_prompt_actions = action_group_factory(
     ActionGroupType.PROFILE_PROMPT_ACTIONS,
-    default_invalidation="profile_prompts",
+    default_invalidation="/profile-prompts",
     model_type=ProfilePrompt,
 )
 
 prompt_response_actions = action_group_factory(
     ActionGroupType.PROMPT_RESPONSE_ACTIONS,
-    default_invalidation="prompt_responses",
+    default_invalidation="/prompt-responses",
     model_type=PromptResponse,
 )
 
@@ -93,7 +93,7 @@ class CreateProfilePrompt(BaseTopLevelAction[CreateProfilePromptData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Prompt added",
-            invalidate_queries=["profile_prompts", "dating_profiles"],
+            invalidate_queries=["/profile-prompts", "/dating-profiles/me"],
             created_id=prompt.id,
         )
 
@@ -127,7 +127,7 @@ class DeleteProfilePrompt(BaseObjectAction[ProfilePrompt, EmptyActionData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Prompt deleted",
-            invalidate_queries=["profile_prompts", "dating_profiles"],
+            invalidate_queries=["/profile-prompts", "/dating-profiles/me"],
         )
 
 
@@ -169,7 +169,7 @@ class CreatePromptResponse(BaseTopLevelAction[CreatePromptResponseData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Comment added",
-            invalidate_queries=["prompt_responses", "profile_prompts"],
+            invalidate_queries=["/prompt-responses", "/profile-prompts"],
             created_id=response.id,
         )
 
@@ -213,7 +213,7 @@ class ApprovePromptResponse(BaseObjectAction[PromptResponse, EmptyActionData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Comment approved",
-            invalidate_queries=["prompt_responses", "profile_prompts"],
+            invalidate_queries=["/prompt-responses", "/profile-prompts"],
         )
 
 
@@ -247,5 +247,5 @@ class DeletePromptResponse(BaseObjectAction[PromptResponse, EmptyActionData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Comment deleted",
-            invalidate_queries=["prompt_responses", "profile_prompts"],
+            invalidate_queries=["/prompt-responses", "/profile-prompts"],
         )

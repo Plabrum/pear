@@ -90,23 +90,6 @@ async def fetch_own_photos(db: AsyncSession, user_id: UUID) -> list[PhotoRow]:
     return [(photo, name) for photo, name in rows]
 
 
-async def fetch_photo_with_suggester(db: AsyncSession, photo_id: UUID) -> PhotoRow | None:
-    """A single photo by id with its suggester chosen name (for action responses)."""
-    suggester = aliased(Profile)
-    row = (
-        await db.execute(
-            select(ProfilePhoto, suggester.chosen_name)
-            .outerjoin(suggester, suggester.id == ProfilePhoto.suggester_id)
-            .where(ProfilePhoto.id == photo_id)
-            .limit(1)
-        )
-    ).first()
-    if row is None:
-        return None
-    photo, name = row
-    return photo, name
-
-
 async def fetch_dating_profile_owner(db: AsyncSession, dating_profile_id: UUID) -> UUID | None:
     """The `user_id` that owns a dating profile, or None if it does not exist."""
     return (

@@ -15,13 +15,11 @@ from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.models import Decision
 from app.domain.decisions.queries import (
     fetch_my_suggestions,
-    fetch_pending_suggestions,
     find_mutual_match,
 )
 from app.domain.decisions.tasks import form_match
 from app.domain.decisions.transformers import (
     SuggestionRow,
-    row_to_pending_suggestion,
     transform_my_suggestion,
 )
 from app.domain.matches.models import Match
@@ -40,6 +38,10 @@ from app.domain.matches.transformers import (
     row_to_match_prompt,
     row_to_wing_note,
 )
+
+# Importing the messages domain's actions module registers MESSAGE_ACTIONS
+# (model_type=Match) on the singleton registry so row_to_match can hydrate it.
+from app.domain.messages.actions import message_actions
 from app.platform.actions.base import EmptyActionData
 from app.platform.actions.deps import ActionDeps
 from app.platform.auth.principal import User
@@ -71,27 +73,6 @@ def _push(deps: ActionDeps) -> AsyncMock:
 
 
 # ── decisions: reads ─────────────────────────────────────────────────────────
-
-
-async def test_fetch_pending_suggestions(graph: DomainGraph, db_session: AsyncSession) -> None:
-    rows = await fetch_pending_suggestions(db_session, graph.dater_a.id)
-    # The graph seeds exactly one winger-suggested pending card for dater_a.
-    assert len(rows) == 1
-    sid, recipient_id, note, created_at, winger_id, winger_name = rows[0]
-    assert recipient_id == graph.dater_b.id
-    assert winger_id == graph.winger.id
-    assert winger_name == graph.winger.chosen_name
-
-    dto = row_to_pending_suggestion(
-        suggestion_id=sid,
-        recipient_id=recipient_id,
-        note=note,
-        created_at=created_at,
-        winger_id=winger_id,
-        winger_name=winger_name,
-    )
-    assert dto.recipientId == graph.dater_b.id
-    assert dto.wingerName == graph.winger.chosen_name
 
 
 async def test_fetch_my_suggestions(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -254,7 +235,7 @@ async def test_fetch_matches(graph: DomainGraph, db_session: AsyncSession) -> No
     assert row.has_messages is True
     assert row.city == City.BOSTON
 
-    dto = await row_to_match(row, local_media())
+    dto = await row_to_match(row, local_media(), message_actions, _deps(db_session, user_id=graph.dater_a.id))
     assert dto.matchId == graph.match.id
     assert dto.other.id == graph.dater_b.id
     assert dto.hasMessages is True
@@ -296,6 +277,8 @@ _BASE_MATCH_ROW = MatchRow(
     created_at=datetime(2026, 1, 1, tzinfo=UTC),
     has_messages=False,
     other_user_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+    user_a_id=UUID("cccccccc-cccc-cccc-cccc-cccccccccccc"),
+    user_b_id=UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
     chosen_name="Alex",
     date_of_birth=datetime(1995, 6, 15, tzinfo=UTC),
     age=30,
@@ -307,7 +290,12 @@ _BASE_MATCH_ROW = MatchRow(
 
 
 async def test_row_to_match_maps_all_fields() -> None:
-    result = await row_to_match(_BASE_MATCH_ROW, local_media())
+    result = await row_to_match(
+        _BASE_MATCH_ROW,
+        local_media(),
+        message_actions,
+        _deps(cast(AsyncSession, MagicMock()), user_id=_BASE_MATCH_ROW.user_a_id),
+    )
     assert result.matchId == _BASE_MATCH_ROW.match_id
     assert result.hasMessages is False
     assert result.other.id == _BASE_MATCH_ROW.other_user_id
@@ -321,7 +309,13 @@ async def test_row_to_match_maps_all_fields() -> None:
 
 async def test_row_to_match_empty_array_when_interests_none() -> None:
     row = MatchRow(**{**_BASE_MATCH_ROW.__dict__, "interests": None})
-    assert (await row_to_match(row, local_media())).other.interests == []
+    summary = await row_to_match(
+        row,
+        local_media(),
+        message_actions,
+        _deps(cast(AsyncSession, MagicMock()), user_id=row.user_a_id),
+    )
+    assert summary.other.interests == []
 
 
 def test_row_to_wing_note_none_when_row_none() -> None:

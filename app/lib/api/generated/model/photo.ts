@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { PhotoSuggesterRef } from './photoSuggesterRef';
 
 export interface Photo {
@@ -14,4 +15,5 @@ export interface Photo {
   approvedAt: string | null;
   suggesterId: string | null;
   suggester: PhotoSuggesterRef | null;
+  actions?: ActionDTO[];
 }

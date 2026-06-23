@@ -77,25 +77,6 @@ async def fetch_own_profile_prompts(db: AsyncSession, user_id: UUID) -> list[tup
     return [(prompt, question, by_prompt.get(prompt.id, [])) for prompt, question in prompt_rows]
 
 
-async def fetch_profile_prompt_with_question(
-    db: AsyncSession, profile_prompt_id: UUID
-) -> tuple[ProfilePrompt, str, ResponseBundle] | None:
-    """A single profile prompt (used to render a freshly-created prompt)."""
-    row = (
-        await db.execute(
-            select(ProfilePrompt, PromptTemplate.question)
-            .join(PromptTemplate, PromptTemplate.id == ProfilePrompt.prompt_template_id)
-            .where(ProfilePrompt.id == profile_prompt_id)
-            .limit(1)
-        )
-    ).first()
-    if row is None:
-        return None
-    prompt, question = row
-    by_prompt = await _fetch_prompt_responses(db, [prompt.id])
-    return prompt, question, by_prompt.get(prompt.id, [])
-
-
 # ── Prompt responses ─────────────────────────────────────────────────────────
 
 

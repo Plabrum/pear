@@ -109,7 +109,6 @@ export * from './ownProfilePhoto';
 export * from './ownProfilePrompt';
 export * from './ownPromptResponse';
 export * from './passAction';
-export * from './pendingSuggestion';
 export * from './photo';
 export * from './photoSuggester';
 export * from './photoSuggesterRef';

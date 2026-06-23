@@ -43,7 +43,7 @@ class PhotoActionKey(StrEnum):
 
 photo_actions = action_group_factory(
     ActionGroupType.PHOTO_ACTIONS,
-    default_invalidation="photos",
+    default_invalidation="/photos",
     model_type=ProfilePhoto,
 )
 
@@ -96,7 +96,7 @@ class CreatePhoto(BaseTopLevelAction[CreatePhotoData]):
 
         return ActionExecutionResponse(
             message="Photo added",
-            invalidate_queries=["photos"],
+            invalidate_queries=["/photos", "/dating-profiles/me"],
             created_id=photo.id,
         )
 
@@ -135,7 +135,7 @@ class ApprovePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Photo approved",
-            invalidate_queries=["photos"],
+            invalidate_queries=["/photos", "/dating-profiles/me"],
         )
 
 
@@ -177,7 +177,7 @@ class RejectPhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
         # by the media domain (DELETE /media/{id}) — this domain no longer touches storage.
         return ActionExecutionResponse(
             message="Photo rejected",
-            invalidate_queries=["photos"],
+            invalidate_queries=["/photos", "/dating-profiles/me"],
         )
 
 
@@ -212,7 +212,7 @@ class DeletePhoto(BaseObjectAction[ProfilePhoto, EmptyActionData]):
         # deleted via the media domain's DELETE /media/{id}, which owns storage cleanup.
         return ActionExecutionResponse(
             message="Photo deleted",
-            invalidate_queries=["photos"],
+            invalidate_queries=["/photos", "/dating-profiles/me"],
         )
 
 
@@ -244,5 +244,5 @@ class ReorderPhoto(BaseObjectAction[ProfilePhoto, ReorderPhotoData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Photo reordered",
-            invalidate_queries=["photos"],
+            invalidate_queries=["/photos", "/dating-profiles/me"],
         )

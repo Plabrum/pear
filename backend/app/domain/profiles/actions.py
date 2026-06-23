@@ -73,13 +73,13 @@ class DatingProfileActionKey(StrEnum):
 
 profile_actions = action_group_factory(
     ActionGroupType.PROFILE_ACTIONS,
-    default_invalidation="profiles",
+    default_invalidation="/profiles",
     model_type=Profile,
 )
 
 dating_profile_actions = action_group_factory(
     ActionGroupType.DATING_PROFILE_ACTIONS,
-    default_invalidation="dating_profiles",
+    default_invalidation="/dating-profiles/me",
     model_type=DatingProfile,
 )
 
@@ -111,7 +111,7 @@ class UpdateProfile(BaseObjectAction[Profile, UpdateProfileData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Profile updated",
-            invalidate_queries=["profiles"],
+            invalidate_queries=["/profiles"],
         )
 
 
@@ -157,7 +157,7 @@ class CreateDatingProfile(BaseTopLevelAction[CreateDatingProfileData]):
         await transaction.flush()
         return ActionExecutionResponse(
             message="Dating profile created",
-            invalidate_queries=["dating_profiles"],
+            invalidate_queries=["/dating-profiles/me"],
             created_id=dating_profile.id,
         )
 
@@ -193,5 +193,5 @@ class UpdateDatingProfile(BaseObjectAction[DatingProfile, UpdateDatingProfileDat
         await transaction.flush()
         return ActionExecutionResponse(
             message="Dating profile updated",
-            invalidate_queries=["dating_profiles"],
+            invalidate_queries=["/dating-profiles/me"],
         )

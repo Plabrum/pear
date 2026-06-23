@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { PhotoSuggester } from './photoSuggester';
 
 export interface OwnProfilePhoto {
@@ -13,4 +14,5 @@ export interface OwnProfilePhoto {
   approvedAt: string | null;
   suggesterId: string | null;
   suggester: PhotoSuggester | null;
+  actions?: ActionDTO[];
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from app.platform.actions.schemas import Actionable
 from app.platform.base.schemas import BaseSchema
 
 # ── Messages ─────────────────────────────────────────────────────────────────
@@ -42,7 +43,7 @@ class ConversationLastMessage(BaseSchema):
     createdAt: str
 
 
-class Conversation(BaseSchema):
+class Conversation(Actionable):
     matchId: UUID
     createdAt: str
     other: ConversationOther
@@ -61,10 +62,3 @@ class SendMessageData(BaseSchema):
     """POST /matches/{matchId}/messages body."""
 
     body: str
-
-
-# ── Misc responses ───────────────────────────────────────────────────────────
-
-
-class MarkMessagesReadResponse(BaseSchema):
-    updated: int

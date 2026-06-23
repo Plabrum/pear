@@ -43,6 +43,8 @@ from app.domain.prompts.transformers import (
 )
 from app.platform.actions.base import EmptyActionData
 from app.platform.actions.deps import ActionDeps
+from app.platform.actions.enums import ActionGroupType
+from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.models import StateTransitionLog
@@ -83,10 +85,20 @@ async def test_onboarding_prompt_templates_limit(graph: DomainGraph, db_session:
     assert 1 <= len(rows) <= 5
 
 
+def _profile_prompt_dtos(bundles, deps: ActionDeps):
+    """Hydrate the prompt bundle into DTOs under a given actor (for action gating).
+
+    The winger author has no avatar, so an empty resolved-URL map is correct.
+    """
+    prompt_group = resolve_group(ActionGroupType.PROFILE_PROMPT_ACTIONS)
+    response_group = resolve_group(ActionGroupType.PROMPT_RESPONSE_ACTIONS)
+    return [row_to_profile_prompt(p, q, r, {}, prompt_group, response_group, deps) for p, q, r in bundles]
+
+
 async def test_get_own_profile_prompts_bundle(graph: DomainGraph, db_session: AsyncSession) -> None:
     bundles = await fetch_own_profile_prompts(db_session, graph.dater_a.id)
-    # The winger author has no avatar, so an empty resolved-URL map is correct.
-    dtos = [row_to_profile_prompt(p, q, r, {}) for p, q, r in bundles]
+    deps = _deps(db_session, user_id=graph.dater_a.id)
+    dtos = _profile_prompt_dtos(bundles, deps)
 
     # graph seeds 1 prompt with 1 (pending) response carrying its winger author.
     assert len(dtos) == 1
@@ -98,6 +110,57 @@ async def test_get_own_profile_prompts_bundle(graph: DomainGraph, db_session: As
     assert resp.isApproved is False
     assert resp.author is not None and resp.author.id == graph.winger.id
     assert resp.author.chosenName == graph.winger.chosen_name
+
+
+# ── Reads: hydrated `actions` field (gating projected onto the read contract) ─────
+
+
+async def test_own_profile_prompts_actions_for_owner_dater(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # The owning dater sees [delete] on their prompt; on the pending winger response
+    # they own the profile of, both [approve, delete].
+    bundles = await fetch_own_profile_prompts(db_session, graph.dater_a.id)
+    deps = _deps(db_session, user_id=graph.dater_a.id)
+    prompt = _profile_prompt_dtos(bundles, deps)[0]
+
+    assert [a.action for a in prompt.actions] == ["profile_prompt_actions__delete"]
+    assert all(a.action_group_type is ActionGroupType.PROFILE_PROMPT_ACTIONS for a in prompt.actions)
+
+    resp = prompt.responses[0]
+    assert sorted(a.action for a in resp.actions) == [
+        "prompt_response_actions__approve",
+        "prompt_response_actions__delete",
+    ]
+    assert all(a.action_group_type is ActionGroupType.PROMPT_RESPONSE_ACTIONS for a in resp.actions)
+    # The approve action carries its target state (PENDING -> APPROVED).
+    approve = next(a for a in resp.actions if a.action == "prompt_response_actions__approve")
+    assert approve.target_state == ApprovalState.APPROVED.value
+
+
+async def test_own_profile_prompts_response_actions_for_author(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # Viewed by the winger who authored the response: they may [delete] their own
+    # comment but not approve (only the profile owner approves). The prompt itself
+    # offers no actions to a non-owning winger.
+    bundles = await fetch_own_profile_prompts(db_session, graph.dater_a.id)
+    deps = _deps(db_session, user_id=graph.winger.id, role=Role.WINGER)
+    prompt = _profile_prompt_dtos(bundles, deps)[0]
+
+    assert prompt.actions == []
+    resp = prompt.responses[0]
+    assert [a.action for a in resp.actions] == ["prompt_response_actions__delete"]
+
+
+async def test_own_profile_prompts_response_actions_drop_approve_when_approved(
+    graph: DomainGraph, db_session: AsyncSession
+) -> None:
+    # Once approved, the profile owner no longer sees `approve` (gate narrows to
+    # pending) but may still delete.
+    graph.prompt_response.is_approved = True
+    await db_session.flush()
+    bundles = await fetch_own_profile_prompts(db_session, graph.dater_a.id)
+    deps = _deps(db_session, user_id=graph.dater_a.id)
+    resp = _profile_prompt_dtos(bundles, deps)[0].responses[0]
+
+    assert [a.action for a in resp.actions] == ["prompt_response_actions__delete"]
 
 
 async def test_get_own_profile_prompts_empty(db_session: AsyncSession) -> None:

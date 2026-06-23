@@ -44,7 +44,7 @@ async def test_report_inserts_report_and_declines(graph: DomainGraph, db_session
 
     result = await Report.execute(graph.dating_profile_c, data, db_session, deps.user, deps)
     assert result.message == "Report filed"
-    assert "decisions" in result.invalidate_queries
+    assert "/decisions" in result.invalidate_queries
 
     # The report row was recorded.
     report = (

@@ -32,7 +32,7 @@ class ContactActionKey(StrEnum):
 
 contact_actions = action_group_factory(
     ActionGroupType.CONTACT_ACTIONS,
-    default_invalidation="contacts",
+    default_invalidation="/wingpeople",
     model_type=Contact,
 )
 
@@ -83,7 +83,7 @@ class InviteWingperson(BaseTopLevelAction[InviteWingpersonData]):
 
         return ActionExecutionResponse(
             message="Invitation sent",
-            invalidate_queries=["contacts"],
+            invalidate_queries=["/wingpeople", "/winger-tabs"],
             created_id=contact.id,
         )
 
@@ -122,7 +122,7 @@ class AcceptInvite(BaseObjectAction[Contact, EmptyActionData]):
         )
         return ActionExecutionResponse(
             message="Invitation accepted",
-            invalidate_queries=["contacts"],
+            invalidate_queries=["/wingpeople", "/winger-tabs"],
         )
 
 
@@ -160,7 +160,7 @@ class DeclineInvite(BaseObjectAction[Contact, EmptyActionData]):
         )
         return ActionExecutionResponse(
             message="Invitation declined",
-            invalidate_queries=["contacts"],
+            invalidate_queries=["/wingpeople", "/winger-tabs"],
         )
 
 
@@ -202,5 +202,5 @@ class RemoveWingperson(BaseObjectAction[Contact, EmptyActionData]):
         )
         return ActionExecutionResponse(
             message="Wingperson removed",
-            invalidate_queries=["contacts"],
+            invalidate_queries=["/wingpeople", "/winger-tabs"],
         )

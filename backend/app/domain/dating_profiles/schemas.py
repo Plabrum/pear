@@ -4,10 +4,11 @@ from uuid import UUID
 
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest
 from app.domain.profiles.enums import Gender
+from app.platform.actions.schemas import Actionable
 from app.platform.base.schemas import BaseSchema
 
 
-class SwipeProfile(BaseSchema):
+class SwipeProfile(Actionable):
     """The single projection for the collapsed swipe read.
 
     Replaces the former DiscoverProfile / LikesYouProfile / WingProfile. The wire

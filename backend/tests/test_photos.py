@@ -15,6 +15,7 @@ from app.domain.photos.actions import (
     DeletePhoto,
     RejectPhoto,
     ReorderPhoto,
+    photo_actions,
 )
 from app.domain.photos.enums import PhotoApprovalState
 from app.domain.photos.exceptions import (
@@ -68,7 +69,7 @@ async def test_list_own_photos_ordered_with_suggester(graph: DomainGraph, db_ses
     # The route resolves every photo's media_id in one batched pass under the
     # caller's own scope (ownership satisfies the media SELECT policy).
     url_by_media = await MediaService(db_session, local_media()).resolve_urls([photo.media_id for photo, _ in rows])
-    dtos = photos_to_dtos(rows, url_by_media)
+    dtos = photos_to_dtos(rows, url_by_media, photo_actions, _deps(db_session, user_id=graph.dater_a.id))
 
     # graph seeds 1 approved (self) + 1 pending (winger-suggested) photo.
     assert [d.displayOrder for d in dtos] == [0, 1]

@@ -14,6 +14,9 @@ from app.domain.matches.queries import (
 )
 from app.domain.matches.schemas import MatchSheet, MatchSummary
 from app.domain.matches.transformers import build_match_sheet, row_to_match
+from app.platform.actions.deps import ActionDeps
+from app.platform.actions.enums import ActionGroupType
+from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
 from app.platform.media.client import BaseMediaClient
@@ -25,9 +28,14 @@ class MatchesController(Controller):
     path = "/matches"
 
     @get("/", operation_id="getApiMatches")
-    async def list_matches(self, user: User, transaction: AsyncSession, media: BaseMediaClient) -> list[MatchSummary]:
+    async def list_matches(
+        self, user: User, transaction: AsyncSession, media: BaseMediaClient, action_deps: ActionDeps
+    ) -> list[MatchSummary]:
         rows = await fetch_matches(transaction, user.id)
-        return [await row_to_match(r, media) for r in rows]
+        # The MESSAGE_ACTIONS group is bound to the Match model (defined in the
+        # messages domain); resolve it by enum once per request, not per row.
+        message_group = resolve_group(ActionGroupType.MESSAGE_ACTIONS)
+        return [await row_to_match(r, media, message_group, action_deps) for r in rows]
 
     @get("/{matchId:uuid}/sheet", operation_id="getApiMatchesMatchIdSheet")
     async def get_match_sheet(self, matchId: UUID, user: User, transaction: AsyncSession) -> MatchSheet:

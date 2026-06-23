@@ -34,7 +34,7 @@ class MessageActionKey(StrEnum):
 
 message_actions = action_group_factory(
     ActionGroupType.MESSAGE_ACTIONS,
-    default_invalidation="messages",
+    default_invalidation="/conversations",
     model_type=Match,
 )
 
@@ -91,7 +91,7 @@ class SendMessage(BaseObjectAction[Match, SendMessageData]):
 
         return ActionExecutionResponse(
             message="Message sent",
-            invalidate_queries=["messages", "conversations"],
+            invalidate_queries=["/messages", "/conversations"],
             created_id=row.id,
         )
 
@@ -121,5 +121,5 @@ class MarkMessagesRead(BaseObjectAction[Match, EmptyActionData]):
         updated = await mark_messages_read(transaction, obj.id, user.id)
         return ActionExecutionResponse(
             message=f"Marked {updated} message(s) read",
-            invalidate_queries=["messages", "conversations"],
+            invalidate_queries=["/messages", "/conversations"],
         )

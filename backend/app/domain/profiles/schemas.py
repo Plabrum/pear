@@ -7,12 +7,13 @@ from msgspec import UNSET, UnsetType
 
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest, Religion
 from app.domain.profiles.enums import Gender, UserRole
+from app.platform.actions.schemas import Actionable, ActionableDetail
 from app.platform.base.schemas import BaseSchema
 
 # ── Base profile ─────────────────────────────────────────────────────────────
 
 
-class Profile(BaseSchema):
+class Profile(ActionableDetail):
     id: UUID
     chosenName: str | None
     avatarUrl: str | None
@@ -47,7 +48,7 @@ class PromptResponseAuthor(BaseSchema):
     avatarUrl: str | None
 
 
-class OwnPromptResponse(BaseSchema):
+class OwnPromptResponse(Actionable):
     id: UUID
     message: str
     isApproved: bool
@@ -61,7 +62,7 @@ class PromptTemplateRef(BaseSchema):
     question: str
 
 
-class OwnProfilePrompt(BaseSchema):
+class OwnProfilePrompt(Actionable):
     id: UUID
     answer: str
     createdAt: str
@@ -74,7 +75,7 @@ class PhotoSuggester(BaseSchema):
     chosenName: str | None
 
 
-class OwnProfilePhoto(BaseSchema):
+class OwnProfilePhoto(Actionable):
     id: UUID
     storageUrl: str
     displayOrder: int
@@ -83,7 +84,7 @@ class OwnProfilePhoto(BaseSchema):
     suggester: PhotoSuggester | None
 
 
-class OwnDatingProfile(BaseSchema):
+class OwnDatingProfile(ActionableDetail):
     id: UUID
     userId: UUID
     bio: str | None
@@ -121,10 +122,6 @@ class CreateDatingProfileData(BaseSchema):
     datingStatus: DatingStatus | UnsetType = UNSET
 
 
-class CreateDatingProfileResponse(BaseSchema):
-    id: UUID
-
-
 class UpdateDatingProfileData(BaseSchema):
     """PATCH /dating-profiles/me body. Every field omittable; `UNSET` => leave as-is."""
 
@@ -158,7 +155,7 @@ class PublicProfilePrompt(BaseSchema):
     template: PromptTemplateRef
 
 
-class PublicDatingProfile(BaseSchema):
+class PublicDatingProfile(Actionable):
     id: UUID
     bio: str | None
     city: City
@@ -168,7 +165,7 @@ class PublicDatingProfile(BaseSchema):
     prompts: list[PublicProfilePrompt]
 
 
-class PublicProfile(BaseSchema):
+class PublicProfile(ActionableDetail):
     id: UUID
     chosenName: str | None
     avatarUrl: str | None

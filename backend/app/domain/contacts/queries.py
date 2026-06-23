@@ -26,6 +26,61 @@ async def fetch_push_token(db: AsyncSession, user_id: UUID) -> str | None:
     return (await db.execute(select(Profile.push_token).where(Profile.id == user_id).limit(1))).scalar_one_or_none()
 
 
+# ── Action-gating: real Contact rows keyed by id ─────────────────────────────
+#
+# The roster loaders above project loose dataclass rows that DROP the scalar
+# columns action gating reads (`user_id`, `winger_id`, `wingperson_status`).
+# These bulk fetchers return the matching Contact ORM rows — one query per
+# actionable bucket, mirroring each loader's filter — so the route can hydrate
+# `CONTACT_ACTIONS` per row. Contact has NO ORM relationships, so gating touches
+# only flat scalars and there is no N+1 / lazy-load.
+
+
+async def fetch_active_wingperson_contacts(db: AsyncSession, dater_id: UUID) -> dict[UUID, Contact]:
+    """Active contacts the caller owns as a dater — keyed by Contact.id."""
+    rows = (
+        await db.execute(
+            select(Contact).where(
+                and_(
+                    Contact.user_id == dater_id,
+                    Contact.wingperson_status == WingpersonStatus.ACTIVE,
+                )
+            )
+        )
+    ).scalars()
+    return {c.id: c for c in rows}
+
+
+async def fetch_incoming_invitation_contacts(db: AsyncSession, winger_id: UUID) -> dict[UUID, Contact]:
+    """Invited contacts addressed to the caller as a winger — keyed by Contact.id."""
+    rows = (
+        await db.execute(
+            select(Contact).where(
+                and_(
+                    Contact.winger_id == winger_id,
+                    Contact.wingperson_status == WingpersonStatus.INVITED,
+                )
+            )
+        )
+    ).scalars()
+    return {c.id: c for c in rows}
+
+
+async def fetch_sent_invitation_contacts(db: AsyncSession, dater_id: UUID) -> dict[UUID, Contact]:
+    """Invited contacts the caller sent as a dater — keyed by Contact.id."""
+    rows = (
+        await db.execute(
+            select(Contact).where(
+                and_(
+                    Contact.user_id == dater_id,
+                    Contact.wingperson_status == WingpersonStatus.INVITED,
+                )
+            )
+        )
+    ).scalars()
+    return {c.id: c for c in rows}
+
+
 async def fetch_active_wingpeople(db: AsyncSession, dater_id: UUID) -> list[WingpersonRow]:
     winger = aliased(Profile)
     rows = (

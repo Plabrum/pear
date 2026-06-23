@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Row, and_, desc, exists, or_, select
+from sqlalchemy import and_, desc, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -161,44 +159,6 @@ async def dater_push_and_winger_name(
         if pid == winger_id:
             winger_name = name
     return dater_token, winger_name
-
-
-# ── Pending-suggestions read ──────────────────────────────────────────────────
-
-
-async def fetch_pending_suggestions(
-    db: AsyncSession, actor_id: UUID
-) -> Sequence[Row[tuple[UUID, UUID, str | None, Any, UUID | None, str | None]]]:
-    """Pending winger suggestions awaiting the viewer (actor_id).
-
-    A pending suggestion is a decision row where `decision IS NULL` and
-    `suggested_by IS NOT NULL`, newest first. Returns
-    (id, recipient_id, note, created_at, winger_id, winger_name) tuples; the route
-    maps them through `row_to_pending_suggestion`.
-    """
-    winger = aliased(Profile)
-    rows = (
-        await db.execute(
-            select(
-                Decision.id,
-                Decision.recipient_id,
-                Decision.note,
-                Decision.created_at,
-                Decision.suggested_by,
-                winger.chosen_name,
-            )
-            .outerjoin(winger, winger.id == Decision.suggested_by)
-            .where(
-                and_(
-                    Decision.actor_id == actor_id,
-                    Decision.decision.is_(None),
-                    Decision.suggested_by.is_not(None),
-                )
-            )
-            .order_by(desc(Decision.created_at))
-        )
-    ).all()
-    return rows
 
 
 # ── Suggestions I made as a winger (the people-activity read) ──────────────────

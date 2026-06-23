@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.domain.dating_profiles.enums import Interest
 from app.domain.profiles.enums import Gender
+from app.platform.actions.schemas import ActionableList
 from app.platform.base.schemas import BaseSchema
 
 # ── Nested summaries ─────────────────────────────────────────────────────────
@@ -32,13 +33,13 @@ class WingingForDater(BaseSchema):
 # ── Roster rows ──────────────────────────────────────────────────────────────
 
 
-class Wingperson(BaseSchema):
+class Wingperson(ActionableList):
     id: UUID
     createdAt: str
     winger: WingerSummary | None
 
 
-class IncomingInvitation(BaseSchema):
+class IncomingInvitation(ActionableList):
     id: UUID
     createdAt: str
     dater: DaterSummary | None
@@ -50,7 +51,7 @@ class WingingForRow(BaseSchema):
     dater: WingingForDater | None
 
 
-class SentInvitation(BaseSchema):
+class SentInvitation(ActionableList):
     id: UUID
     createdAt: str
     phoneNumber: str
@@ -89,9 +90,3 @@ class InviteWingpersonData(BaseSchema):
     """POST /wingpeople/invite body."""
 
     phoneNumber: str
-
-
-class InviteWingpersonResponse(BaseSchema):
-    id: UUID
-    phoneNumber: str
-    wingerId: UUID | None

@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { ConversationLastMessage } from './conversationLastMessage';
 import type { ConversationOther } from './conversationOther';
 
@@ -13,4 +14,5 @@ export interface Conversation {
   other: ConversationOther;
   lastMessage: ConversationLastMessage | null;
   unreadCount: number;
+  actions?: ActionDTO[];
 }

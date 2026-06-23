@@ -1535,32 +1535,6 @@
         "deprecated": false
       }
     },
-    "/api/decisions/pending-suggestions": {
-      "get": {
-        "tags": [
-          "decisions"
-        ],
-        "summary": "GetPendingSuggestions",
-        "operationId": "getApiDecisionsPendingSuggestions",
-        "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/PendingSuggestion"
-                  },
-                  "type": "array"
-                }
-              }
-            }
-          }
-        },
-        "deprecated": false
-      }
-    },
     "/api/matches/{matchId}/sheet": {
       "get": {
         "tags": [
@@ -2386,6 +2360,12 @@
           },
           "unreadCount": {
             "type": "integer"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -2878,6 +2858,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3153,6 +3139,12 @@
           },
           "other": {
             "$ref": "#/components/schemas/MatchSummaryOther"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3478,6 +3470,12 @@
           },
           "ripeness": {
             "type": "integer"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3544,6 +3542,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3575,6 +3579,12 @@
           "responses": {
             "items": {
               "$ref": "#/components/schemas/OwnPromptResponse"
+            },
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
             },
             "type": "array"
           }
@@ -3617,6 +3627,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3646,62 +3662,6 @@
           "data"
         ],
         "title": "PassAction"
-      },
-      "PendingSuggestion": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "recipientId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "note": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "wingerId": {
-            "oneOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "wingerName": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "createdAt",
-          "id",
-          "note",
-          "recipientId",
-          "wingerId",
-          "wingerName"
-        ],
-        "title": "PendingSuggestion"
       },
       "Photo": {
         "properties": {
@@ -3749,6 +3709,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3916,6 +3882,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -3953,6 +3925,12 @@
           "responses": {
             "items": {
               "$ref": "#/components/schemas/PromptResponse"
+            },
+            "type": "array"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
             },
             "type": "array"
           }
@@ -4000,6 +3978,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -4087,6 +4071,12 @@
               "$ref": "#/components/schemas/PublicProfilePrompt"
             },
             "type": "array"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -4136,6 +4126,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -4391,6 +4387,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -4575,6 +4577,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",
@@ -5048,6 +5056,12 @@
                 "type": "null"
               }
             ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ActionDTO"
+            },
+            "type": "array"
           }
         },
         "type": "object",

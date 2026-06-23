@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
+from app.platform.actions.schemas import Actionable
 from app.platform.base.schemas import BaseSchema
 
 # ── Output ───────────────────────────────────────────────────────────────────
@@ -13,7 +14,7 @@ class PhotoSuggesterRef(BaseSchema):
     chosenName: str | None
 
 
-class Photo(BaseSchema):
+class Photo(Actionable):
     id: UUID
     datingProfileId: UUID
     storageUrl: str
@@ -45,12 +46,6 @@ class SuggestedPhoto(BaseSchema):
 
 # GET /photos/suggested returns a bare JSON array.
 SuggestedPhotosResponse = list[SuggestedPhoto]
-
-
-class PhotosOkResponse(BaseSchema):
-    """`{ ok: true }` — reject / delete success body."""
-
-    ok: Literal[True] = True
 
 
 # ── Input ────────────────────────────────────────────────────────────────────

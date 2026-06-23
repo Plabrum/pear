@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { City } from './city';
 import type { DatingStatus } from './datingStatus';
 import type { Gender } from './gender';
@@ -30,4 +31,5 @@ export interface OwnDatingProfile {
   photos: OwnProfilePhoto[];
   prompts: OwnProfilePrompt[];
   ripeness: number;
+  actions?: ActionDTO[];
 }

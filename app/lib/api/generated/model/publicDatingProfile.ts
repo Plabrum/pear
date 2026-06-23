@@ -4,6 +4,7 @@
  * Litestar API
  * OpenAPI spec version: 1.0.0
  */
+import type { ActionDTO } from './actionDTO';
 import type { City } from './city';
 import type { Interest } from './interest';
 import type { PublicProfilePhoto } from './publicProfilePhoto';
@@ -18,4 +19,5 @@ export interface PublicDatingProfile {
   religion: Religion;
   photos: PublicProfilePhoto[];
   prompts: PublicProfilePrompt[];
+  actions?: ActionDTO[];
 }
