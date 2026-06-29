@@ -8,6 +8,7 @@ import type { ActionDTO } from './actionDTO';
 import type { MatchSummaryOther } from './matchSummaryOther';
 
 export interface MatchSummary {
+  /** SQID-encoded identifier */
   matchId: string;
   createdAt: string;
   hasMessages: boolean;

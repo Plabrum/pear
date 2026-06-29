@@ -9,7 +9,9 @@ import type { PromptResponse } from './promptResponse';
 import type { PromptTemplate } from './promptTemplate';
 
 export interface ProfilePrompt {
+  /** SQID-encoded identifier */
   id: string;
+  /** SQID-encoded identifier */
   datingProfileId: string;
   answer: string;
   createdAt: string;

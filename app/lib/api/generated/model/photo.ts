@@ -8,7 +8,9 @@ import type { ActionDTO } from './actionDTO';
 import type { PhotoSuggesterRef } from './photoSuggesterRef';
 
 export interface Photo {
+  /** SQID-encoded identifier */
   id: string;
+  /** SQID-encoded identifier */
   datingProfileId: string;
   storageUrl: string;
   displayOrder: number;

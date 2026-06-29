@@ -9,6 +9,7 @@ import type { OwnPromptResponse } from './ownPromptResponse';
 import type { PromptTemplateRef } from './promptTemplateRef';
 
 export interface OwnProfilePrompt {
+  /** SQID-encoded identifier */
   id: string;
   answer: string;
   createdAt: string;

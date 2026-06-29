@@ -8,6 +8,7 @@ import type { ActionDTO } from './actionDTO';
 import type { PublicDatingProfile } from './publicDatingProfile';
 
 export interface PublicProfile {
+  /** SQID-encoded identifier */
   id: string;
   chosenName: string | null;
   avatarUrl: string | null;

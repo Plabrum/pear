@@ -12,6 +12,7 @@ import type { PublicProfilePrompt } from './publicProfilePrompt';
 import type { Religion } from './religion';
 
 export interface PublicDatingProfile {
+  /** SQID-encoded identifier */
   id: string;
   bio: string | null;
   city: City;

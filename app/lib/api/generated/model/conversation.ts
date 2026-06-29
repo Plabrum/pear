@@ -9,6 +9,7 @@ import type { ConversationLastMessage } from './conversationLastMessage';
 import type { ConversationOther } from './conversationOther';
 
 export interface Conversation {
+  /** SQID-encoded identifier */
   matchId: string;
   createdAt: string;
   other: ConversationOther;

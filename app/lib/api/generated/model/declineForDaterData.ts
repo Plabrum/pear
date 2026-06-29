@@ -6,5 +6,6 @@
  */
 
 export interface DeclineForDaterData {
+  /** SQID-encoded identifier */
   daterId: string;
 }

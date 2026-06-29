@@ -11,7 +11,9 @@ import type { Gender } from './gender';
 import type { Interest } from './interest';
 
 export interface SwipeProfile {
+  /** SQID-encoded identifier */
   profileId: string;
+  /** SQID-encoded identifier */
   userId: string;
   chosenName: string;
   gender: Gender | null;

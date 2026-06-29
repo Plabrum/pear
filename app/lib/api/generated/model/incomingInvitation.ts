@@ -8,6 +8,7 @@ import type { ActionDTO } from './actionDTO';
 import type { DaterSummary } from './daterSummary';
 
 export interface IncomingInvitation {
+  /** SQID-encoded identifier */
   id: string;
   createdAt: string;
   dater: DaterSummary | null;

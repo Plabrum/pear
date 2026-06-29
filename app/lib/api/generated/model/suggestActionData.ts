@@ -6,6 +6,7 @@
  */
 
 export interface SuggestActionData {
+  /** SQID-encoded identifier */
   daterId: string;
   note?: string | null;
 }

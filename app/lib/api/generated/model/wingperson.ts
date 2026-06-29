@@ -8,6 +8,7 @@ import type { ActionDTO } from './actionDTO';
 import type { WingerSummary } from './wingerSummary';
 
 export interface Wingperson {
+  /** SQID-encoded identifier */
   id: string;
   createdAt: string;
   winger: WingerSummary | null;

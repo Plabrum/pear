@@ -8,6 +8,7 @@ import type { ActionDTO } from './actionDTO';
 import type { PhotoSuggester } from './photoSuggester';
 
 export interface OwnProfilePhoto {
+  /** SQID-encoded identifier */
   id: string;
   storageUrl: string;
   displayOrder: number;

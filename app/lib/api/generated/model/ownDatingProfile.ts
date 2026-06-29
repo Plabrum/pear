@@ -14,7 +14,9 @@ import type { OwnProfilePrompt } from './ownProfilePrompt';
 import type { Religion } from './religion';
 
 export interface OwnDatingProfile {
+  /** SQID-encoded identifier */
   id: string;
+  /** SQID-encoded identifier */
   userId: string;
   bio: string | null;
   city: City;
