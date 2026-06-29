@@ -3,11 +3,11 @@ import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { toast } from 'sonner-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '@/constants/theme';
 import { View, Text, Pressable, ScrollView, SafeAreaView } from '@/lib/tw';
 import { FaceAvatar } from '@/components/ui/FaceAvatar';
+import { PlusIcon } from '@/components/ui/icons';
 import { Sprout } from '@/components/ui/Sprout';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import { InviteWingpersonSheet } from '@/components/wingpeople/InviteWingpersonSheet';
@@ -61,11 +61,7 @@ function FriendsContent({ onOpenInvite }: { onOpenInvite: () => void }) {
         <Text className="font-serif text-ink" style={{ fontSize: 28, letterSpacing: -0.5 }}>
           Friends
         </Text>
-        <Sprout
-          size="sm"
-          icon={<Ionicons name="add" size={14} color="#FBF8F1" />}
-          onPress={onOpenInvite}
-        >
+        <Sprout size="sm" icon={<PlusIcon size={14} color={colors.white} />} onPress={onOpenInvite}>
           Invite
         </Sprout>
       </View>

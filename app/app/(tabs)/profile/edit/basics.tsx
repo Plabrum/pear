@@ -15,35 +15,30 @@ import type { City } from '@/lib/api/generated/model';
 import { CITIES } from '@/constants/enums';
 import { View, Text, ScrollView, SafeAreaView, Pressable } from '@/lib/tw';
 import { cn } from '@/lib/cn';
+import { colors } from '@/constants/theme';
 import { NavHeader } from '@/components/ui/NavHeader';
+import { SectionLabel } from '@/components/ui/SectionLabel';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 
-const LINE = 'rgba(31,27,22,0.10)';
+// Preserve this screen's tighter monospace section heading look.
+const sectionLabelStyle = {
+  fontSize: 10,
+  letterSpacing: 1.2,
+  fontWeight: '500' as const,
+  fontFamily: 'Menlo',
+  color: 'rgba(31,27,22,0.45)',
+  marginBottom: 10,
+  marginTop: 20,
+  paddingHorizontal: 0,
+  paddingTop: 0,
+  paddingBottom: 0,
+};
 
 const schema = z.object({
   city: z.enum(CITIES),
 });
 
 type Values = z.infer<typeof schema>;
-
-function SectionLabel({ children }: { children: string }) {
-  return (
-    <Text
-      style={{
-        fontSize: 10,
-        letterSpacing: 1.2,
-        textTransform: 'uppercase',
-        fontWeight: '500',
-        fontFamily: 'Menlo',
-        color: 'rgba(31,27,22,0.45)',
-        marginBottom: 10,
-        marginTop: 20,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
 
 function BasicsScreenInner() {
   const router = useRouter();
@@ -73,13 +68,13 @@ function BasicsScreenInner() {
         contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         showsVerticalScrollIndicator={false}
       >
-        <SectionLabel>Name</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>Name</SectionLabel>
         <View
           className="bg-surface"
           style={{
             borderRadius: 14,
             borderWidth: 1,
-            borderColor: LINE,
+            borderColor: colors.divider,
             paddingHorizontal: 14,
             paddingVertical: 14,
           }}
@@ -92,7 +87,7 @@ function BasicsScreenInner() {
           </Text>
         </View>
 
-        <SectionLabel>City</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>City</SectionLabel>
         <Controller
           control={control}
           name="city"

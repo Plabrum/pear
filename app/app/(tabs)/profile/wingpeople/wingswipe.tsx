@@ -15,13 +15,9 @@ import { useGetApiDatingProfilesSwipeSuspense } from '@/lib/api/generated/dating
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import { cardButtonShadow } from '@/lib/styles';
+import { colors } from '@/constants/theme';
 
 const PAGE_SIZE = 20;
-
-const INK = '#1F1B16';
-const INK2 = '#4A4338';
-const PAPER = '#FBF8F1';
-const LINE = 'rgba(31,27,22,0.10)';
 
 // ── WingCardEditorial ────────────────────────────────────────────────────────
 
@@ -41,7 +37,7 @@ function WingCardEditorial({
         borderRadius: 22,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: LINE,
+        borderColor: colors.divider,
         ...Platform.select({
           ios: {
             shadowColor: '#000',
@@ -127,7 +123,7 @@ function WingCardEditorial({
               aspectRatio: 3 / 4,
               borderRadius: 12,
               overflow: 'hidden',
-              backgroundColor: '#ebebf0',
+              backgroundColor: colors.muted,
             }}
           >
             {card.firstPhoto != null && (
@@ -229,7 +225,7 @@ function WingSwipeContent() {
           paddingTop: 8,
           paddingBottom: 12,
           borderBottomWidth: 1,
-          borderBottomColor: LINE,
+          borderBottomColor: colors.divider,
         }}
       >
         <Pressable
@@ -237,7 +233,7 @@ function WingSwipeContent() {
           hitSlop={12}
           style={{ padding: 8, marginLeft: -4 }}
         >
-          <Ionicons name="chevron-back" size={22} color={INK} />
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
         <FaceAvatar name={daterName || '?'} size={32} photoUri={daterContext?.avatarUrl ?? null} />
         <View style={{ flex: 1 }}>
@@ -277,7 +273,7 @@ function WingSwipeContent() {
                   justifyContent: 'center',
                 }}
               >
-                <Ionicons name="arrow-redo-outline" size={16} color={INK2} />
+                <Ionicons name="arrow-redo-outline" size={16} color={colors.inkMid} />
               </Pressable>
             )}
           </>
@@ -318,14 +314,14 @@ function WingSwipeContent() {
                 height: 60,
                 borderRadius: 30,
                 borderWidth: 1,
-                borderColor: LINE,
+                borderColor: colors.divider,
                 alignItems: 'center',
                 justifyContent: 'center',
               },
               cardButtonShadow,
             ]}
           >
-            <Ionicons name="close" size={24} color={INK2} />
+            <Ionicons name="close" size={24} color={colors.inkMid} />
           </Pressable>
           <Pressable
             onPress={() => setNoteVisible(true)}
@@ -341,7 +337,7 @@ function WingSwipeContent() {
               cardButtonShadow,
             ]}
           >
-            <Ionicons name="heart" size={24} color={PAPER} />
+            <Ionicons name="heart" size={24} color={colors.white} />
           </Pressable>
         </View>
       )}

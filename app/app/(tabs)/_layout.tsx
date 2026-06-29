@@ -3,10 +3,11 @@ import { Platform, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 
+import { colors } from '@/constants/theme';
 import { PearMark } from '@/components/ui/PearMark';
 
-const ACTIVE = '#5A8C3A';
-const INACTIVE = '#8b8170';
+const ACTIVE = colors.leaf;
+const INACTIVE = colors.inkDim;
 
 const tabBarBackground =
   Platform.OS === 'ios'
@@ -24,9 +25,9 @@ const sharedScreenOptions = {
   tabBarActiveTintColor: ACTIVE,
   tabBarInactiveTintColor: INACTIVE,
   tabBarStyle: {
-    backgroundColor: Platform.OS === 'ios' ? 'transparent' : '#fbf8f1',
+    backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.white,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(31,27,22,0.10)',
+    borderTopColor: colors.divider,
   },
   tabBarBackground,
   tabBarItemStyle: {

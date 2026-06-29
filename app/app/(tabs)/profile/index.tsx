@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { toast } from 'sonner-native';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
-import Svg, { Path } from 'react-native-svg';
 
 import { useAuth } from '@/context/auth';
 import {
@@ -21,13 +20,13 @@ import { TextTabBar } from '@/components/ui/TextTabBar';
 import { WingStack } from '@/components/ui/WingStack';
 import { Sprout } from '@/components/ui/Sprout';
 import { AvatarPicker } from '@/components/ui/AvatarPicker';
+import { Card } from '@/components/ui/Card';
+import { SettingsIcon } from '@/components/ui/icons';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 
 import { AboutMeTab } from '@/components/profile/AboutMeTab';
 import { PhotosTab } from '@/components/profile/PhotosTab';
 import { PromptsTab } from '@/components/profile/PromptsTab';
-
-const INK2 = '#4A4338';
 
 function computeAge(dob: string): number | null {
   const d = new Date(dob);
@@ -37,22 +36,6 @@ function computeAge(dob: string): number | null {
   const m = now.getMonth() - d.getMonth();
   if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
   return age;
-}
-
-// ── Icons ─────────────────────────────────────────────────────────────────────
-
-function SettingsIcon({ size = 16, color = INK2 }: { size?: number; color?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" stroke={color} strokeWidth={1.6} />
-      <Path
-        d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.5-2-3.5-2.4.8a7.5 7.5 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1L6.6 6 4.6 9.5l2 1.5a7.5 7.5 0 0 0 0 2l-2 1.5 2 3.5 2.4-.8a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4.8 2-3.5-2-1.5z"
-        stroke={color}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
 }
 
 // ── Settings cog button (header right) ────────────────────────────────────────
@@ -118,17 +101,7 @@ function WingerView({
       </Text>
 
       {banner ? (
-        <View
-          className="bg-surface"
-          style={{
-            marginTop: 28,
-            padding: 16,
-            borderRadius: 18,
-            borderWidth: 1,
-            borderColor: 'rgba(31,27,22,0.10)',
-            width: '100%',
-          }}
-        >
+        <Card style={{ marginTop: 28, padding: 16, borderRadius: 18, width: '100%' }}>
           <Text className="text-ink" style={{ fontSize: 14, fontWeight: '600' }}>
             {banner.title}
           </Text>
@@ -140,7 +113,7 @@ function WingerView({
               {banner.cta}
             </Sprout>
           </View>
-        </View>
+        </Card>
       ) : null}
 
       <View style={{ marginTop: 16, width: '100%' }}>

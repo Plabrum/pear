@@ -18,7 +18,22 @@ import { View, Text, ScrollView, SafeAreaView, Pressable, TextInput, Modal } fro
 import { cn } from '@/lib/cn';
 import { colors } from '@/constants/theme';
 import { NavHeader } from '@/components/ui/NavHeader';
+import { SectionLabel } from '@/components/ui/SectionLabel';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
+
+// Preserve this screen's tighter monospace section heading look.
+const sectionLabelStyle = {
+  fontSize: 10,
+  letterSpacing: 1.2,
+  fontWeight: '500' as const,
+  fontFamily: 'Menlo',
+  color: 'rgba(31,27,22,0.45)',
+  marginBottom: 10,
+  marginTop: 20,
+  paddingHorizontal: 0,
+  paddingTop: 0,
+  paddingBottom: 0,
+};
 
 const RELIGIOUS_PREFS: { value: Religion | null; label: string }[] = [
   { value: null, label: 'No preference' },
@@ -52,25 +67,6 @@ const schema = z
   });
 
 type Values = z.infer<typeof schema>;
-
-function SectionLabel({ children }: { children: string }) {
-  return (
-    <Text
-      style={{
-        fontSize: 10,
-        letterSpacing: 1.2,
-        textTransform: 'uppercase',
-        fontWeight: '500',
-        fontFamily: 'Menlo',
-        color: 'rgba(31,27,22,0.45)',
-        marginBottom: 10,
-        marginTop: 20,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
 
 const inputClass =
   'bg-white rounded-xl border-[1.5px] border-separator px-4 py-[14px] text-base text-fg';
@@ -124,7 +120,7 @@ function LookingForScreenInner() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <SectionLabel>Interested in</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>Interested in</SectionLabel>
         <Controller
           control={control}
           name="interestedGender"
@@ -160,7 +156,7 @@ function LookingForScreenInner() {
           )}
         />
 
-        <SectionLabel>Age range</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>Age range</SectionLabel>
         <View className="flex-row items-start" style={{ gap: 12 }}>
           <View style={{ flex: 1 }}>
             <Text className="text-xs text-fg-muted mb-1.5">From</Text>
@@ -199,7 +195,7 @@ function LookingForScreenInner() {
           </View>
         </View>
 
-        <SectionLabel>My religion</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>My religion</SectionLabel>
         <Controller
           control={control}
           name="religion"
@@ -232,7 +228,7 @@ function LookingForScreenInner() {
           )}
         />
 
-        <SectionLabel>{"Partner's religion (optional)"}</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>{"Partner's religion (optional)"}</SectionLabel>
         <Controller
           control={control}
           name="religiousPref"

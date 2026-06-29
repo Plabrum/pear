@@ -19,33 +19,17 @@ import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
 import { View, Text, Pressable, ScrollView, SafeAreaView, TextInput } from '@/lib/tw';
 import { PhotoRect } from '@/components/ui/PhotoRect';
 import { Sprout } from '@/components/ui/Sprout';
+import { SectionLabel } from '@/components/ui/SectionLabel';
+import { colors } from '@/constants/theme';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 
-const INK = '#1F1B16';
-const INK3 = '#8B8170';
-const LINE = 'rgba(31,27,22,0.10)';
-const LEAF = '#5A8C3A';
-const LEAF_SOFT = 'rgba(90,140,58,0.12)';
-
-// ── SectionLabel ─────────────────────────────────────────────────────────────
-
-function SectionLabel({ children }: { children: string }) {
-  return (
-    <Text
-      className="text-ink-dim"
-      style={{
-        fontSize: 11,
-        letterSpacing: 1.2,
-        textTransform: 'uppercase',
-        fontWeight: '600',
-        paddingTop: 18,
-        paddingBottom: 10,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
+// Preserve this screen's flush-left section heading spacing.
+const sectionLabelStyle = {
+  letterSpacing: 1.2,
+  paddingHorizontal: 0,
+  paddingTop: 18,
+  paddingBottom: 10,
+};
 
 // ── ResponseModal ────────────────────────────────────────────────────────────
 
@@ -95,7 +79,7 @@ function ResponseModal({
                 width: 40,
                 height: 4,
                 borderRadius: 2,
-                backgroundColor: LINE,
+                backgroundColor: colors.divider,
                 marginBottom: 14,
               }}
             />
@@ -129,14 +113,14 @@ function ResponseModal({
                 width: '100%',
                 minHeight: 100,
                 borderWidth: 1,
-                borderColor: LINE,
+                borderColor: colors.divider,
                 borderRadius: 14,
                 padding: 12,
                 fontSize: 14,
                 textAlignVertical: 'top',
               }}
               placeholder={`Why ${daterFirstName || 'they'} should answer this…`}
-              placeholderTextColor={INK3}
+              placeholderTextColor={colors.inkDim}
               multiline
               value={message}
               onChangeText={setMessage}
@@ -223,7 +207,7 @@ function ContributeContent() {
           paddingTop: 8,
           paddingBottom: 10,
           borderBottomWidth: 1,
-          borderBottomColor: LINE,
+          borderBottomColor: colors.divider,
         }}
       >
         <Pressable
@@ -231,7 +215,7 @@ function ContributeContent() {
           hitSlop={12}
           style={{ padding: 8, marginLeft: -4 }}
         >
-          <Ionicons name="chevron-back" size={22} color={INK} />
+          <Ionicons name="chevron-back" size={22} color={colors.ink} />
         </Pressable>
         <Text
           className="font-serif text-ink"
@@ -246,7 +230,7 @@ function ContributeContent() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
       >
-        <SectionLabel>Photos</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>Photos</SectionLabel>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {approvedPhotos.map((photo) => (
             <View key={photo.id} style={{ width: '31.5%' }}>
@@ -281,9 +265,9 @@ function ContributeContent() {
               aspectRatio: 3 / 4,
               borderRadius: 12,
               borderWidth: 1.5,
-              borderColor: LEAF,
+              borderColor: colors.leaf,
               borderStyle: 'dashed',
-              backgroundColor: LEAF_SOFT,
+              backgroundColor: colors.leafSoft,
               alignItems: 'center',
               justifyContent: 'center',
               gap: 4,
@@ -292,10 +276,10 @@ function ContributeContent() {
             }}
           >
             {uploading ? (
-              <PulseSpinner color={LEAF} />
+              <PulseSpinner color={colors.leaf} />
             ) : (
               <>
-                <Ionicons name="camera-outline" size={20} color={LEAF} />
+                <Ionicons name="camera-outline" size={20} color={colors.leaf} />
                 <Text
                   className="text-primary"
                   style={{
@@ -311,7 +295,7 @@ function ContributeContent() {
           </Pressable>
         </View>
 
-        <SectionLabel>Prompts</SectionLabel>
+        <SectionLabel style={sectionLabelStyle}>Prompts</SectionLabel>
         {prompts.length === 0 ? (
           <Text className="text-ink-dim" style={{ fontSize: 13, paddingVertical: 8 }}>
             {firstName} hasn{"'"}t added any prompts yet.
@@ -327,7 +311,7 @@ function ContributeContent() {
                   className="bg-surface"
                   style={{
                     borderWidth: 1,
-                    borderColor: LINE,
+                    borderColor: colors.divider,
                     borderRadius: 16,
                     padding: 14,
                   }}
@@ -357,7 +341,7 @@ function ContributeContent() {
                   </Text>
                   {responded ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Ionicons name="checkmark" size={14} color={LEAF} />
+                      <Ionicons name="checkmark" size={14} color={colors.leaf} />
                       <Text className="text-primary" style={{ fontSize: 12, fontWeight: '600' }}>
                         Comment sent — {firstName} will review
                       </Text>

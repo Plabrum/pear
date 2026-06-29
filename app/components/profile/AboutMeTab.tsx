@@ -14,10 +14,9 @@ import { updateDatingProfile } from '@/lib/api/actions';
 
 import { Pill } from '@/components/ui/Pill';
 import { Sprout } from '@/components/ui/Sprout';
-
-const INK = '#1F1B16';
-const LINE = 'rgba(31,27,22,0.10)';
-const LEAF = '#5A8C3A';
+import { Card } from '@/components/ui/Card';
+import { FieldLabel } from '@/components/ui/FieldLabel';
+import { colors } from '@/constants/theme';
 
 type DatingStatus = 'open' | 'break' | 'winging';
 
@@ -32,39 +31,15 @@ interface Props {
   data: OwnDatingProfile;
 }
 
-function FieldLabel({ children }: { children: string }) {
-  return (
-    <Text
-      className="text-ink-dim"
-      style={{
-        fontSize: 10,
-        letterSpacing: 1.2,
-        textTransform: 'uppercase',
-        fontWeight: '500',
-        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-        marginBottom: 6,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
-
-function Card({ children }: { children: React.ReactNode }) {
-  return (
-    <View
-      className="bg-surface"
-      style={{
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: LINE,
-        overflow: 'hidden',
-      }}
-    >
-      {children}
-    </View>
-  );
-}
+// AboutMeTab keeps a tighter, monospace label look distinct from the canonical
+// FieldLabel default — preserved via the style override.
+const labelStyle = {
+  fontSize: 10,
+  letterSpacing: 1.2,
+  fontWeight: '500' as const,
+  fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  marginBottom: 6,
+};
 
 export function AboutMeTab({ form, data }: Props) {
   const router = useRouter();
@@ -97,8 +72,8 @@ export function AboutMeTab({ form, data }: Props) {
     >
       {/* Dating status */}
       <View>
-        <FieldLabel>Dating status</FieldLabel>
-        <Card>
+        <FieldLabel style={labelStyle}>Dating status</FieldLabel>
+        <Card className="overflow-hidden" style={{ borderRadius: 18 }}>
           {STATUS_OPTIONS.map((opt, i) => {
             const active = datingStatus === opt.key;
             return (
@@ -110,7 +85,7 @@ export function AboutMeTab({ form, data }: Props) {
                   paddingHorizontal: 14,
                   paddingVertical: 12,
                   borderBottomWidth: i < STATUS_OPTIONS.length - 1 ? StyleSheet.hairlineWidth : 0,
-                  borderBottomColor: LINE,
+                  borderBottomColor: colors.divider,
                 }}
               >
                 <View style={{ flex: 1 }}>
@@ -118,7 +93,7 @@ export function AboutMeTab({ form, data }: Props) {
                     style={{
                       fontSize: 14,
                       fontWeight: '500',
-                      color: active ? LEAF : INK,
+                      color: active ? colors.leaf : colors.ink,
                     }}
                   >
                     {opt.label}
@@ -133,14 +108,19 @@ export function AboutMeTab({ form, data }: Props) {
                     height: 20,
                     borderRadius: 10,
                     borderWidth: 2,
-                    borderColor: active ? LEAF : 'rgba(31,27,22,0.20)',
+                    borderColor: active ? colors.leaf : 'rgba(31,27,22,0.20)',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
                   {active ? (
                     <View
-                      style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: LEAF }}
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: 5,
+                        backgroundColor: colors.leaf,
+                      }}
                     />
                   ) : null}
                 </View>
@@ -171,7 +151,7 @@ export function AboutMeTab({ form, data }: Props) {
       {/* Bio */}
       {data.bio ? (
         <View>
-          <FieldLabel>Bio</FieldLabel>
+          <FieldLabel style={labelStyle}>Bio</FieldLabel>
           <Text className="text-ink-mid" style={{ fontSize: 14.5, lineHeight: 22 }}>
             {data.bio}
           </Text>
@@ -181,11 +161,11 @@ export function AboutMeTab({ form, data }: Props) {
       {/* Looking for / Age range */}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <FieldLabel>Looking for</FieldLabel>
+          <FieldLabel style={labelStyle}>Looking for</FieldLabel>
           <Pill tone="leaf">{lookingFor}</Pill>
         </View>
         <View style={{ flex: 1 }}>
-          <FieldLabel>Age range</FieldLabel>
+          <FieldLabel style={labelStyle}>Age range</FieldLabel>
           <Text className="text-ink" style={{ fontSize: 14, fontWeight: '500' }}>
             {ageText}
           </Text>
@@ -195,13 +175,13 @@ export function AboutMeTab({ form, data }: Props) {
       {/* City / Religion */}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <FieldLabel>City</FieldLabel>
+          <FieldLabel style={labelStyle}>City</FieldLabel>
           <Text className="text-ink" style={{ fontSize: 14, fontWeight: '500' }}>
             {data.city}
           </Text>
         </View>
         <View style={{ flex: 1 }}>
-          <FieldLabel>Religion</FieldLabel>
+          <FieldLabel style={labelStyle}>Religion</FieldLabel>
           <Text className="text-ink" style={{ fontSize: 14, fontWeight: '500' }}>
             {data.religion}
           </Text>
@@ -211,7 +191,7 @@ export function AboutMeTab({ form, data }: Props) {
       {/* Interests */}
       {data.interests.length > 0 ? (
         <View>
-          <FieldLabel>Interests</FieldLabel>
+          <FieldLabel style={labelStyle}>Interests</FieldLabel>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {data.interests.map((interest) => (
               <Pill key={interest} tone="cream">

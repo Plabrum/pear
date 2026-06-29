@@ -17,11 +17,13 @@ import { updateDatingProfile } from '@/lib/api/actions';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import { View, Text, ScrollView, Pressable, SafeAreaView } from '@/lib/tw';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
+import { SectionLabel } from '@/components/ui/SectionLabel';
+import { colors } from '@/constants/theme';
 
-const INK = '#1F1B16';
-const INK3 = '#8B8170';
-const LINE = 'rgba(31,27,22,0.10)';
-const DANGER = '#A33';
+const INK = colors.ink;
+const INK3 = colors.inkDim;
+const LINE = colors.divider;
+const DANGER = colors.passRed;
 
 const STATUS_OPTIONS = [
   { label: 'Open to Dating', value: 'open' as const },
@@ -32,26 +34,6 @@ const STATUS_OPTIONS = [
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(
   STATUS_OPTIONS.map((o) => [o.value, o.label])
 );
-
-function SectionLabel({ children }: { children: string }) {
-  if (!children) return <View style={{ height: 8 }} />;
-  return (
-    <Text
-      className="text-ink-dim"
-      style={{
-        fontSize: 11,
-        letterSpacing: 1.2,
-        textTransform: 'uppercase',
-        fontWeight: '600',
-        paddingHorizontal: 24,
-        paddingTop: 18,
-        paddingBottom: 8,
-      }}
-    >
-      {children}
-    </Text>
-  );
-}
 
 type RowProps = {
   label: string;
@@ -96,7 +78,9 @@ function Row({ label, detail, danger, last, onPress }: RowProps) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={{ marginBottom: 22 }}>
-      <SectionLabel>{title}</SectionLabel>
+      <SectionLabel style={{ letterSpacing: 1.2, paddingHorizontal: 24, paddingTop: 18 }}>
+        {title}
+      </SectionLabel>
       <View
         className="bg-surface"
         style={{
@@ -202,7 +186,7 @@ function SettingsScreenInner() {
             <Pressable style={{ flex: 1 }} onPress={() => setStatusPickerVisible(false)} />
             <View
               style={{
-                backgroundColor: '#F5F1E8',
+                backgroundColor: colors.canvas,
                 borderTopLeftRadius: 24,
                 borderTopRightRadius: 24,
                 paddingTop: 14,
@@ -252,12 +236,12 @@ function SettingsScreenInner() {
                         flex: 1,
                         fontSize: 16,
                         fontWeight: selected ? '600' : '400',
-                        color: selected ? '#5A8C3A' : INK,
+                        color: selected ? colors.leaf : INK,
                       }}
                     >
                       {opt.label}
                     </Text>
-                    {selected ? <Ionicons name="checkmark" size={20} color="#5A8C3A" /> : null}
+                    {selected ? <Ionicons name="checkmark" size={20} color={colors.leaf} /> : null}
                   </Pressable>
                 );
               })}

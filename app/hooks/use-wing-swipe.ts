@@ -1,82 +1,48 @@
-import { useRef, useState } from 'react';
 import type { SwipeProfile } from '@/lib/api/generated/model';
 import { getApiDatingProfilesSwipe } from '@/lib/api/generated/dating-profiles/dating-profiles';
-import { useActionExecutor } from '@/hooks/actions/use-action-executor';
-import { shortKey } from '@/lib/actions/types';
+import { useSwipeDeck } from '@/hooks/use-swipe-deck';
 
-const PAGE_SIZE = 20;
-
+/**
+ * Winger swipe deck — a thin wrapper over {@link useSwipeDeck}. Keeps its
+ * historical `{ pool, index, suggest, decline }` signature so callers
+ * (`profile/wingpeople/wingswipe`, `winger-tabs/scout/[id]`) are untouched.
+ *
+ * Writes flow through the action executor via each card's server `actions[]`
+ * (suggest / decline); `formContext` injects the daterId into every body, and
+ * the deck keeps its quiet-success UX (silent) while the executor still handles
+ * invalidation + error toasts.
+ */
 export function useWingSwipe(daterId: string, initialPool: SwipeProfile[]) {
-  const [pool, setPool] = useState(initialPool);
-  const [index, setIndex] = useState(0);
-
-  const offsetRef = useRef(initialPool.length);
-  const loadingMoreRef = useRef(false);
-
-  // Winger swipe writes flow through the action executor, driven by each card's
-  // server actions[] (suggest / decline). `formContext` injects the daterId into
-  // every body (both actions need it); `silent` keeps the deck's quiet-success UX
-  // while the executor still handles invalidation (swipe pool, decisions, winger
-  // tabs) + error toasts.
-  const executor = useActionExecutor({
+  const deck = useSwipeDeck({
+    initialPool,
+    fetchMore: (pageSize, offset) =>
+      getApiDatingProfilesSwipe({ daterId, pageSize, pageOffset: offset }),
     actionGroup: 'dating_profile_swipe_actions',
     formContext: { daterId },
   });
 
-  async function loadMore() {
-    if (loadingMoreRef.current) return;
-    loadingMoreRef.current = true;
-    const data = await getApiDatingProfilesSwipe({
-      daterId,
-      pageSize: PAGE_SIZE,
-      pageOffset: offsetRef.current,
-    });
-    if (data.length > 0) {
-      setPool((prev) => [...prev, ...data]);
-      offsetRef.current += data.length;
-    }
-    loadingMoreRef.current = false;
-  }
-
-  async function suggestCard(note: string | null): Promise<void> {
-    const card = pool[index];
+  async function suggest(note: string | null): Promise<void> {
+    const card = deck.currentCard;
+    deck.advance();
     if (!card) return;
-    const action = (card.actions ?? []).find((a) => shortKey(a.action) === 'suggest');
-
-    // Optimistic advance; trigger prefetch when nearing the end
-    const newIndex = index + 1;
-    setIndex(newIndex);
-    if (newIndex >= pool.length - 3) loadMore();
-
+    const action = deck.actionFor(card, 'suggest');
     if (!action) return;
     try {
       // Suggest targets the DatingProfile (profileId); daterId comes from formContext.
-      await executor.executeAction(action, { action: action.action, data: { note } }, {
-        objectId: card.profileId,
-        silent: true,
-      });
+      await deck.runAction(action, card.profileId, { note });
     } catch {
-      // Roll back on failure
-      setIndex((prev) => prev - 1);
+      deck.rollback();
     }
   }
 
   async function decline(): Promise<void> {
-    const card = pool[index];
+    const card = deck.currentCard;
+    deck.advance();
     if (!card) return;
-    const action = (card.actions ?? []).find((a) => shortKey(a.action) === 'decline');
-
-    // Optimistic advance (fire-and-forget — no rollback); trigger prefetch near end
-    const newIndex = index + 1;
-    setIndex(newIndex);
-    if (newIndex >= pool.length - 3) loadMore();
-
-    if (action) {
-      void executor
-        .executeAction(action, undefined, { objectId: card.profileId, silent: true })
-        .catch(() => {});
-    }
+    const action = deck.actionFor(card, 'decline');
+    // Fire-and-forget — no rollback, matches prior behavior.
+    if (action) void deck.runAction(action, card.profileId).catch(() => {});
   }
 
-  return { pool, index, suggest: suggestCard, decline };
+  return { pool: deck.pool, index: deck.index, suggest, decline };
 }
