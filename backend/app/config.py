@@ -86,8 +86,6 @@ class Config:
     APP_DEEP_LINK_SCHEME: str = os.getenv("APP_DEEP_LINK_SCHEME", "pear")
     # Magic-link token TTL (one-time, single-use). Default 15m.
     MAGIC_LINK_TTL_SECONDS: int = int(os.getenv("MAGIC_LINK_TTL_SECONDS", str(60 * 15)))
-    # Dev bypass: this email logs in instantly without sending mail (empty = off).
-    DEV_MAGIC_LINK_EMAIL: str = os.getenv("DEV_MAGIC_LINK_EMAIL", "")
 
     # ─── APNs (direct push) ────────────────────────────────────────────────────
     # Token-based auth (.p8 key). One key covers the whole team and never expires;

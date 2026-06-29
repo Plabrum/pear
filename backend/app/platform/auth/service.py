@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
@@ -9,7 +13,7 @@ from app.config import Config
 from app.domain.profiles.enums import UserRole
 from app.domain.profiles.models import Profile
 from app.platform.auth.enums import AuthProvider
-from app.platform.auth.models import AuthIdentity
+from app.platform.auth.models import AuthIdentity, MagicLinkToken
 from app.utils.deps import set_request_user
 
 
@@ -17,6 +21,51 @@ class AuthService:
     def __init__(self, db: AsyncSession, config: Config):
         self.db = db
         self.config = config
+
+    # ── Magic-link tokens ─────────────────────────────────────────────────────
+
+    def _hash_token(self, token: str) -> str:
+        """HMAC-SHA256 the raw token with `SECRET_KEY` (hex digest, 64 chars).
+
+        Keyed (not a bare hash) so a DB leak of `token_hash` can't be brute-forced
+        into a usable token without also holding the server secret.
+        """
+        return hmac.new(self.config.SECRET_KEY.encode(), token.encode(), hashlib.sha256).hexdigest()
+
+    async def issue_magic_link(self, email: str) -> str:
+        """Mint a single-use token bound to `email`, persist its hash, return the raw token.
+
+        The raw token is returned to the caller exactly once (to put in the emailed
+        link) and never stored — only its `_hash_token` lands in `magic_link_tokens`.
+        """
+        token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(UTC) + timedelta(seconds=self.config.MAGIC_LINK_TTL_SECONDS)
+        self.db.add(MagicLinkToken(token_hash=self._hash_token(token), email=email, expires_at=expires_at))
+        await self.db.flush()
+        return token
+
+    async def consume_magic_link(self, token: str) -> str | None:
+        """Atomically consume a token: return its email once, then never again.
+
+        Returns `None` for unknown / already-consumed / expired tokens (replay and
+        expiry both fail the same way — the caller maps that to a 401). The row is
+        locked `FOR UPDATE` so a concurrent double-submit serializes to one winner.
+        """
+        result = await self.db.execute(
+            select(MagicLinkToken)
+            .where(
+                MagicLinkToken.token_hash == self._hash_token(token),
+                MagicLinkToken.used_at.is_(None),
+                MagicLinkToken.expires_at > datetime.now(UTC),
+            )
+            .with_for_update()
+        )
+        row = result.scalar_one_or_none()
+        if row is None:
+            return None
+        row.used_at = datetime.now(UTC)
+        await self.db.flush()
+        return row.email
 
     async def find_or_create_identity(
         self,

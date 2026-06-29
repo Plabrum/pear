@@ -5,15 +5,14 @@ from typing import Any
 from email_validator import EmailNotValidError, validate_email
 from litestar import Request, get, post
 from litestar.exceptions import HTTPException, NotAuthorizedException
+from litestar.middleware.rate_limit import RateLimitConfig
 from litestar.response import Redirect
 
-from app.config import Config, config
+from app.config import config
 from app.domain.profiles.models import Profile
 from app.platform.auth.clients.apple import AppleAuthError, BaseAppleVerifier
 from app.platform.auth.enums import AuthProvider
-from app.platform.auth.magic_link import BaseMagicLinkStore
 from app.platform.auth.principal import User
-from app.platform.auth.rate_limit import BaseRateLimiter
 from app.platform.auth.schemas import (
     AppleIn,
     MagicLinkRequestIn,
@@ -36,15 +35,10 @@ def _start_session(request: Request, profile: Profile) -> UserOut:
     return user_out_from_principal(User.from_profile(profile))
 
 
-def _active_config(request: Request) -> Config:
-    """The app's active config (shared via state) — TTLs, scheme, dev bypass email."""
-    return getattr(request.app.state, "config", None) or config
-
-
-def _client_ip(request: Request) -> str:
-    """Best-effort caller IP for rate-limit keying (falls back to 'unknown')."""
-    client = request.client
-    return client.host if client is not None else "unknown"
+# Per-route rate limit on magic-link minting: 3 requests/minute, keyed on caller IP
+# (Litestar's `get_remote_address` default). Counters live in the app's in-memory
+# "rate_limit" store — no Redis, no DI, no custom limiter.
+_magic_link_rate_limit = RateLimitConfig(rate_limit=("minute", 3))
 
 
 def _normalize_email(raw: str) -> str:
@@ -88,67 +82,61 @@ async def apple_sign_in(
 # ── Magic link (email) ────────────────────────────────────────────────────────
 
 
-@post("/magic-link/request", status_code=204, exclude_from_auth=True)
+@post(
+    "/magic-link/request",
+    status_code=204,
+    exclude_from_auth=True,
+    middleware=[_magic_link_rate_limit.middleware],
+)
 async def magic_link_request(
     data: MagicLinkRequestIn,
-    magic_link_store: BaseMagicLinkStore,
+    auth_service: AuthService,
     email_service: EmailService,
-    rate_limiter: BaseRateLimiter,
-    request: Request,
 ) -> None:
     """Mint a one-time token and email a login link. ALWAYS 204 (no existence leak).
 
-    Dev bypass: when the email matches `config.DEV_MAGIC_LINK_EMAIL`, the token is
-    still minted/stored but no mail is enqueued (so local/e2e can mint+verify a
-    token without a mailbox — the test reads the token straight off the store).
+    Rate-limited per caller IP by `_magic_link_rate_limit` middleware (3/min). The
+    raw token is put into the emailed link and never persisted — only its hash is
+    stored (`AuthService.issue_magic_link`). In dev the `LocalEmailClient` logs the
+    link rather than sending, so the token is recoverable from the email body.
     """
-    cfg = _active_config(request)
     email = _normalize_email(data.email)
 
-    if not await rate_limiter.allow(f"magic:{email}:{_client_ip(request)}"):
-        raise HTTPException(status_code=429, detail="Too many sign-in requests; try again later")
-
-    token = await magic_link_store.issue(email)
-
-    # Dev bypass: skip the actual send for the configured dev address.
-    if cfg.DEV_MAGIC_LINK_EMAIL and email == cfg.DEV_MAGIC_LINK_EMAIL.lower():
-        return
+    token = await auth_service.issue_magic_link(email)
 
     # The email link hits the GET verify hop, which 302s into the app scheme.
-    verify_url = f"{cfg.API_BASE_URL}/auth/magic-link/verify?token={token}"
+    verify_url = f"{config.API_BASE_URL}/auth/magic-link/verify?token={token}"
     await email_service.send_magic_link_email(
         to_email=email,
         magic_link_url=verify_url,
-        expires_minutes=max(1, cfg.MAGIC_LINK_TTL_SECONDS // 60),
+        expires_minutes=max(1, config.MAGIC_LINK_TTL_SECONDS // 60),
     )
 
 
 @get("/magic-link/verify", exclude_from_auth=True)
-async def magic_link_verify_redirect(token: str, request: Request) -> Redirect:
+async def magic_link_verify_redirect(token: str) -> Redirect:
     """Email-link hop: 302 the browser into the app's deep-link scheme.
 
     Does NOT consume the token — the app extracts it and POSTs it back to the
     `verify` endpoint below. Keeps consumption a single, app-initiated step.
     """
-    cfg = _active_config(request)
-    target = f"{cfg.APP_DEEP_LINK_SCHEME}://magic-link?token={token}"
+    target = f"{config.APP_DEEP_LINK_SCHEME}://magic-link?token={token}"
     return Redirect(path=target, status_code=302)
 
 
 @post("/magic-link/verify", exclude_from_auth=True)
 async def magic_link_verify(
     data: MagicLinkVerifyIn,
-    magic_link_store: BaseMagicLinkStore,
     auth_service: AuthService,
     request: Request,
 ) -> UserOut:
     """Consume a magic-link token once and start a cookie session for its identity.
 
-    Replay (already-consumed) and expired tokens both resolve to `None` from the
-    store and are rejected with a 401. On success the session cookie is set
-    (Set-Cookie) and the user is returned — no tokens.
+    Replay (already-consumed) and expired tokens both resolve to `None` and are
+    rejected with a 401. On success the session cookie is set (Set-Cookie) and the
+    user is returned — no tokens.
     """
-    email = await magic_link_store.consume(data.token)
+    email = await auth_service.consume_magic_link(data.token)
     if email is None:
         raise NotAuthorizedException("Invalid or expired magic link")
 

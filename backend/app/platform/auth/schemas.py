@@ -1,17 +1,16 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 import msgspec
 
 from app.domain.profiles.enums import UserRole
 from app.platform.auth.principal import User
+from app.utils.sqids import Sqid
 
 
 class UserOut(msgspec.Struct, rename="camel"):
     """Serialized authenticated user: {id, role, chosenName}."""
 
-    id: UUID
+    id: Sqid
     role: UserRole | None
     chosen_name: str | None = None
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import time
+import re
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -17,13 +17,11 @@ from litestar.testing import AsyncTestClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import TestConfig
+from app.config import Config, config
 from app.domain.profiles.models import Profile
 from app.factory import create_app
-from app.platform.auth.deps import _magic_link_store_for
 from app.platform.auth.enums import AuthProvider
-from app.platform.auth.magic_link import InMemoryMagicLinkStore
-from app.platform.auth.models import AuthIdentity
+from app.platform.auth.models import AuthIdentity, MagicLinkToken
 from app.platform.auth.principal import User
 from app.platform.comms.models.messages import Message
 from app.platform.queue.enums import TaskName
@@ -82,27 +80,24 @@ def apple_keypair() -> tuple[str, str]:
 
 
 @pytest.fixture
-def auth_config(apple_keypair: tuple[str, str]) -> TestConfig:
-    """A per-test TestConfig with the injected Apple test key.
+def auth_config(apple_keypair: tuple[str, str], monkeypatch: pytest.MonkeyPatch) -> Config:
+    """Inject the per-test Apple test key onto the module-global `config`.
 
-    A FRESH config object per test so the per-config memoized magic-link store and
-    rate limiter (`auth/deps.py` keys them by `id(config)`) start empty each test —
-    no token / counter bleed across tests.
+    The app and its deps read the module-global `config` directly (no DI/state
+    threading), so a test mints Apple tokens with `apple_keypair` and patches the
+    matching public key + client/issuer onto that singleton; `build_apple_verifier`
+    then selects the Local injected-key verifier. monkeypatch restores after the test.
     """
     _, apple_public = apple_keypair
-    cfg = TestConfig()
-    cfg.APPLE_CLIENT_ID = "com.plabrum.wingmate"
-    cfg.APPLE_ISSUER = "https://appleid.apple.com"
-    cfg.APPLE_TEST_PUBLIC_KEY = apple_public
-    cfg.API_BASE_URL = "http://testserver"
-    cfg.APP_DEEP_LINK_SCHEME = "pear"
-    cfg.DEV_MAGIC_LINK_EMAIL = ""  # exercise the real send path (patched dispatch)
-    return cfg
+    monkeypatch.setattr(config, "APPLE_CLIENT_ID", "com.plabrum.wingmate")
+    monkeypatch.setattr(config, "APPLE_ISSUER", "https://appleid.apple.com")
+    monkeypatch.setattr(config, "APPLE_TEST_PUBLIC_KEY", apple_public)
+    return config
 
 
 @pytest.fixture
 async def auth_app(
-    auth_config: TestConfig,
+    auth_config: Config,
     db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncGenerator[AsyncTestClient]:
@@ -183,24 +178,35 @@ async def auth_app(
 # ── Small request helpers ──────────────────────────────────────────────────────
 
 
-def _magic_store(client: AsyncTestClient) -> InMemoryMagicLinkStore:
-    """Reach into the per-config memoized in-memory store to read the minted token."""
-    store = _magic_link_store_for(client.config)  # type: ignore[attr-defined]
-    assert isinstance(store, InMemoryMagicLinkStore)
-    return store
+# The raw token is HMAC-hashed at rest, so it exists only inside the emailed link.
+# Tests recover it the same way a real user would: by reading it out of the email
+# body (here the persisted Message row that the SEND_EMAIL task would have sent).
+_TOKEN_RE = re.compile(r"[?&]token=([^\s&\"'<]+)")
 
 
-def _token_for_email(store: InMemoryMagicLinkStore, email: str) -> str:
-    for token, (bound_email, _exp) in store._tokens.items():  # type: ignore[attr-defined]
-        if bound_email == email:
-            return token
-    raise AssertionError(f"no magic-link token minted for {email}")
+async def _token_for_email(client: AsyncTestClient, email: str) -> str:
+    """Parse the most recent magic-link token emailed to `email` from its Message row."""
+    db: AsyncSession = client.db_session  # type: ignore[attr-defined]
+    rows = (
+        (
+            await db.execute(
+                select(Message).where(Message.to_emails.any(email)).order_by(Message.created_at.desc())  # type: ignore[attr-defined]
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for msg in rows:
+        match = _TOKEN_RE.search(msg.body_text or "")
+        if match is not None:
+            return match.group(1)
+    raise AssertionError(f"no magic-link token emailed for {email}")
 
 
 async def _magic_login(client: AsyncTestClient, email: str) -> Any:
     """Request + verify a magic link, returning the verify response (starts a session)."""
     await client.post("/auth/magic-link/request", json={"email": email})
-    token = _token_for_email(_magic_store(client), email)
+    token = await _token_for_email(client, email)
     return await client.post("/auth/magic-link/verify", json={"token": token})
 
 
@@ -209,7 +215,7 @@ async def _magic_login(client: AsyncTestClient, email: str) -> Any:
 
 async def test_apple_valid_token_sets_session_cookie(auth_app: AsyncTestClient, apple_keypair: tuple[str, str]) -> None:
     private_pem, _ = apple_keypair
-    cfg: TestConfig = auth_app.config  # type: ignore[attr-defined]
+    cfg: Config = auth_app.config  # type: ignore[attr-defined]
     token = _apple_token(
         private_pem,
         aud=cfg.APPLE_CLIENT_ID,
@@ -245,7 +251,7 @@ async def test_apple_valid_token_sets_session_cookie(auth_app: AsyncTestClient, 
 
 async def test_apple_session_cookie_authenticates_me(auth_app: AsyncTestClient, apple_keypair: tuple[str, str]) -> None:
     private_pem, _ = apple_keypair
-    cfg: TestConfig = auth_app.config  # type: ignore[attr-defined]
+    cfg: Config = auth_app.config  # type: ignore[attr-defined]
     token = _apple_token(
         private_pem,
         aud=cfg.APPLE_CLIENT_ID,
@@ -266,7 +272,7 @@ async def test_apple_same_subject_returns_same_profile(
     auth_app: AsyncTestClient, apple_keypair: tuple[str, str]
 ) -> None:
     private_pem, _ = apple_keypair
-    cfg: TestConfig = auth_app.config  # type: ignore[attr-defined]
+    cfg: Config = auth_app.config  # type: ignore[attr-defined]
 
     def _tok() -> str:
         return _apple_token(
@@ -284,7 +290,7 @@ async def test_apple_same_subject_returns_same_profile(
 
 async def test_apple_wrong_aud_rejected(auth_app: AsyncTestClient, apple_keypair: tuple[str, str]) -> None:
     private_pem, _ = apple_keypair
-    cfg: TestConfig = auth_app.config  # type: ignore[attr-defined]
+    cfg: Config = auth_app.config  # type: ignore[attr-defined]
     token = _apple_token(private_pem, aud="someone.else", iss=cfg.APPLE_ISSUER, exp_delta=timedelta(minutes=5))
     resp = await auth_app.post("/auth/apple", json={"identityToken": token})
     assert resp.status_code == 401
@@ -295,7 +301,7 @@ async def test_apple_wrong_aud_rejected(auth_app: AsyncTestClient, apple_keypair
 
 async def test_apple_expired_rejected(auth_app: AsyncTestClient, apple_keypair: tuple[str, str]) -> None:
     private_pem, _ = apple_keypair
-    cfg: TestConfig = auth_app.config  # type: ignore[attr-defined]
+    cfg: Config = auth_app.config  # type: ignore[attr-defined]
     token = _apple_token(private_pem, aud=cfg.APPLE_CLIENT_ID, iss=cfg.APPLE_ISSUER, exp_delta=timedelta(minutes=-5))
     resp = await auth_app.post("/auth/apple", json={"identityToken": token})
     assert resp.status_code == 401
@@ -303,7 +309,7 @@ async def test_apple_expired_rejected(auth_app: AsyncTestClient, apple_keypair: 
 
 async def test_apple_tampered_signature_rejected(auth_app: AsyncTestClient, apple_keypair: tuple[str, str]) -> None:
     private_pem, _ = apple_keypair
-    cfg: TestConfig = auth_app.config  # type: ignore[attr-defined]
+    cfg: Config = auth_app.config  # type: ignore[attr-defined]
     token = _apple_token(private_pem, aud=cfg.APPLE_CLIENT_ID, iss=cfg.APPLE_ISSUER, exp_delta=timedelta(minutes=5))
     tampered = token[:-4] + ("aaaa" if not token.endswith("aaaa") else "bbbb")
     resp = await auth_app.post("/auth/apple", json={"identityToken": tampered})
@@ -344,7 +350,7 @@ async def test_magic_link_unknown_email_same_response_no_leak(auth_app: AsyncTes
 async def test_magic_link_verify_sets_session_then_replay_rejected(auth_app: AsyncTestClient) -> None:
     email = "ml-verify@example.com"
     await auth_app.post("/auth/magic-link/request", json={"email": email})
-    token = _token_for_email(_magic_store(auth_app), email)
+    token = await _token_for_email(auth_app, email)
 
     # First verify succeeds and starts a cookie session for the email identity.
     first = await auth_app.post("/auth/magic-link/verify", json={"token": token})
@@ -375,13 +381,31 @@ async def test_magic_link_verify_sets_session_then_replay_rejected(auth_app: Asy
 async def test_magic_link_expired_token_rejected(auth_app: AsyncTestClient) -> None:
     email = "ml-expired@example.com"
     await auth_app.post("/auth/magic-link/request", json={"email": email})
-    store = _magic_store(auth_app)
-    token = _token_for_email(store, email)
-    # Force the entry's expiry into the past.
-    bound_email, _ = store._tokens[token]  # type: ignore[attr-defined]
-    store._tokens[token] = (bound_email, time.time() - 1)  # type: ignore[attr-defined]
+    token = await _token_for_email(auth_app, email)
+
+    # Force the persisted token's expiry into the past.
+    db: AsyncSession = auth_app.db_session  # type: ignore[attr-defined]
+    row = (await db.execute(select(MagicLinkToken).where(MagicLinkToken.email == email))).scalar_one()
+    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    await db.flush()
 
     resp = await auth_app.post("/auth/magic-link/verify", json={"token": token})
+    assert resp.status_code == 401
+
+
+async def test_magic_link_request_rate_limited(auth_app: AsyncTestClient) -> None:
+    # The built-in RateLimitConfig middleware allows 3 requests/minute per IP; the
+    # 4th is rejected with 429 (per-app in-memory counter, fresh for this test).
+    for _ in range(3):
+        ok = await auth_app.post("/auth/magic-link/request", json={"email": "rl@example.com"})
+        assert ok.status_code == 204, ok.text
+    throttled = await auth_app.post("/auth/magic-link/request", json={"email": "rl@example.com"})
+    assert throttled.status_code == 429
+
+
+async def test_magic_link_unknown_token_rejected(auth_app: AsyncTestClient) -> None:
+    # A token that was never issued hashes to nothing on file → 401 (no leak/500).
+    resp = await auth_app.post("/auth/magic-link/verify", json={"token": "never-issued-token"})
     assert resp.status_code == 401
 
 

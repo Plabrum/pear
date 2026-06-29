@@ -10,7 +10,6 @@ from litestar.channels import ChannelsPlugin
 from litestar.channels.backends.memory import MemoryChannelsBackend
 from litestar.config.cors import CORSConfig
 from litestar.connection import ASGIConnection
-from litestar.datastructures import State
 from litestar.middleware.session.server_side import (
     ServerSideSessionBackend,
     ServerSideSessionConfig,
@@ -43,8 +42,10 @@ from app.platform.media.routes import media_router
 from app.platform.queue.config import queue_config
 from app.platform.realtime.routes import realtime_ws
 from app.utils.deps import get_dependencies
+from app.platform.plugins import SqidSchemaPlugin
 from app.utils.discovery import discover_and_import
 from app.utils.exceptions import ApplicationError, exception_to_http_response
+from app.utils.sqids import Sqid, sqid_dec_hook, sqid_enc_hook, sqid_type_predicate
 
 # ── Boot-time registry population ─────────────────────────────────────────────
 # Trigger SQLAlchemy mapper registration across all model files.
@@ -139,7 +140,7 @@ def create_app(
         arbitrary_channels_allowed=True,
     )
 
-    default_plugins: list[Any] = [sqlalchemy_plugin, saq_plugin, channels_plugin]
+    default_plugins: list[Any] = [sqlalchemy_plugin, saq_plugin, channels_plugin, SqidSchemaPlugin()]
     plugins = plugins_overrides if plugins_overrides is not None else default_plugins
 
     async def retrieve_user_handler(session: dict, connection: ASGIConnection) -> User | None:
@@ -228,11 +229,6 @@ def create_app(
             # the handshake via the session cookie (see realtime/routes.py).
             realtime_ws,
         ],
-        # The active config is shared via app state so the auth deps + Apple verifier
-        # use the SAME config instance. In prod every config is built from the same
-        # env; under tests `TestConfig` carries the injected Apple key, so this single
-        # instance must be authoritative everywhere.
-        state=State({"config": config}),
         plugins=plugins,
         middleware=middleware,
         on_app_init=[session_auth.on_app_init],
@@ -242,5 +238,7 @@ def create_app(
         dependencies=deps,
         on_startup=on_startup,
         exception_handlers={ApplicationError: exception_to_http_response},
+        type_encoders={Sqid: sqid_enc_hook},
+        type_decoders=[(sqid_type_predicate, sqid_dec_hook)],
         debug=config.IS_DEV,
     )
