@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from litestar import Controller, Router, get
 from litestar.exceptions import NotFoundException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +27,7 @@ from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
 from app.platform.media.service import MediaService
+from app.utils.sqids import Sqid
 
 
 class ProfilesController(Controller):
@@ -49,10 +48,10 @@ class ProfilesController(Controller):
         profile_group = resolve_group(ActionGroupType.PROFILE_ACTIONS)
         return row_to_profile(row, url_by_media, profile_group, action_deps)
 
-    @get("/{userId:uuid}", operation_id="getApiProfilesUserId")
+    @get("/{userId:str}", operation_id="getApiProfilesUserId")
     async def get_public_profile(
         self,
-        userId: UUID,
+        userId: Sqid,
         user: User,
         transaction: AsyncSession,
         media_service: MediaService,

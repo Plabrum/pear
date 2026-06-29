@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
-from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
@@ -50,6 +49,7 @@ from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.models import StateTransitionLog
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.ids import fake_id
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
 
@@ -164,7 +164,7 @@ async def test_own_profile_prompts_response_actions_drop_approve_when_approved(
 
 
 async def test_get_own_profile_prompts_empty(db_session: AsyncSession) -> None:
-    assert await fetch_own_profile_prompts(db_session, uuid4()) == []
+    assert await fetch_own_profile_prompts(db_session, fake_id()) == []
 
 
 # ── Reads: responses I added (user_id = me) ──────────────────────────────────────
@@ -327,8 +327,8 @@ async def test_create_prompt_response_unrelated_403(graph: DomainGraph, db_sessi
 
 
 async def test_create_prompt_response_missing_prompt_404(db_session: AsyncSession) -> None:
-    deps = _deps(db_session, user_id=uuid4())
-    data = CreatePromptResponseData(profilePromptId=uuid4(), message="x")
+    deps = _deps(db_session, user_id=fake_id())
+    data = CreatePromptResponseData(profilePromptId=fake_id(), message="x")
     with pytest.raises(ProfilePromptNotFoundError):
         await CreatePromptResponse.execute(data, db_session, deps.user, deps)
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from app.domain.dating_profiles.enums import City, Interest
 from app.domain.matches.models import Match
@@ -18,6 +17,7 @@ from app.domain.matches.schemas import (
 )
 from app.platform.actions.hydrate import actions_for
 from app.platform.media.client import BaseMediaClient
+from app.utils.sqids import Sqid
 
 if TYPE_CHECKING:
     # Type-only: importing `ActionGroup`/`ActionDeps` at runtime would close an
@@ -38,15 +38,15 @@ def _iso(value: datetime | None) -> str:
 class MatchRow:
     """One row of the matches list aggregate."""
 
-    match_id: UUID
+    match_id: Sqid
     created_at: datetime | None
     has_messages: bool
-    other_user_id: UUID
+    other_user_id: Sqid
     # The match's two participant ids (ordered: user_a_id < user_b_id). Carried so a
     # transient `Match` stub can feed the MESSAGE_ACTIONS gate (`_viewer_in_match`),
     # which reads ONLY these two scalar columns.
-    user_a_id: UUID
-    user_b_id: UUID
+    user_a_id: Sqid
+    user_b_id: Sqid
     chosen_name: str | None
     date_of_birth: datetime | None
     age: int | None
@@ -59,16 +59,16 @@ class MatchRow:
 @dataclass
 class WingNoteRow:
     note: str | None
-    suggested_by: UUID | None
-    winger_id: UUID | None
+    suggested_by: Sqid | None
+    winger_id: Sqid | None
     winger_chosen_name: str | None
 
 
 @dataclass
 class MatchPromptRow:
-    id: UUID
+    id: Sqid
     answer: str
-    template_id: UUID | None
+    template_id: Sqid | None
     template_question: str | None
 
 

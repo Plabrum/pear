@@ -1,22 +1,21 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from app.platform.actions.schemas import Actionable
 from app.platform.base.schemas import BaseSchema
+from app.utils.sqids import Sqid
 
 # ── Messages ─────────────────────────────────────────────────────────────────
 
 
 class MessageSender(BaseSchema):
-    id: UUID
+    id: Sqid
     chosenName: str | None
 
 
 class Message(BaseSchema):
-    id: UUID
-    matchId: UUID
-    senderId: UUID
+    id: Sqid
+    matchId: Sqid
+    senderId: Sqid
     body: str
     isRead: bool
     createdAt: str
@@ -31,20 +30,20 @@ MessagesResponse = list[Message]
 
 
 class ConversationOther(BaseSchema):
-    id: UUID
+    id: Sqid
     chosenName: str | None
 
 
 class ConversationLastMessage(BaseSchema):
-    id: UUID
+    id: Sqid
     body: str
-    senderId: UUID
+    senderId: Sqid
     isRead: bool
     createdAt: str
 
 
 class Conversation(Actionable):
-    matchId: UUID
+    matchId: Sqid
     createdAt: str
     other: ConversationOther
     lastMessage: ConversationLastMessage | None

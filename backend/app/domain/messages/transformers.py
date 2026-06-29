@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from app.domain.matches.models import Match
 from app.domain.messages.schemas import (
@@ -13,6 +12,7 @@ from app.domain.messages.schemas import (
     Message,
     MessageSender,
 )
+from app.utils.sqids import Sqid
 
 if TYPE_CHECKING:
     # Runtime imports here would close an import cycle: actions.deps ->
@@ -25,9 +25,9 @@ if TYPE_CHECKING:
 
 @dataclass
 class MessageRow:
-    id: UUID
-    match_id: UUID
-    sender_id: UUID
+    id: Sqid
+    match_id: Sqid
+    sender_id: Sqid
     body: str
     is_read: bool
     created_at: datetime
@@ -36,13 +36,13 @@ class MessageRow:
 
 @dataclass
 class ConversationRow:
-    match_id: UUID
+    match_id: Sqid
     match_created_at: datetime
-    other_user_id: UUID
+    other_user_id: Sqid
     other_chosen_name: str | None
-    last_message_id: UUID | None
+    last_message_id: Sqid | None
     last_message_body: str | None
-    last_message_sender_id: UUID | None
+    last_message_sender_id: Sqid | None
     last_message_is_read: bool | None
     last_message_created_at: datetime | None
     unread_count: int
@@ -86,7 +86,7 @@ def _row_to_last_message(row: ConversationRow) -> ConversationLastMessage | None
 
 def row_to_conversation(
     row: ConversationRow,
-    viewer_id: UUID,
+    viewer_id: Sqid,
     group: ActionGroup,
     deps: ActionDeps,
 ) -> Conversation:

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from litestar import Controller, Router, get
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +29,7 @@ from app.platform.actions.schemas import ActionDTO
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
 from app.platform.media.client import BaseMediaClient
+from app.utils.sqids import Sqid
 
 
 class WingpeopleController(Controller):
@@ -57,15 +56,15 @@ class WingpeopleController(Controller):
         incoming_contacts = await fetch_incoming_invitation_contacts(transaction, user.id)
         sent_contacts = await fetch_sent_invitation_contacts(transaction, user.id)
 
-        def wingperson_actions(contact_id: UUID) -> list[ActionDTO]:
+        def wingperson_actions(contact_id: Sqid) -> list[ActionDTO]:
             contact = active_contacts.get(contact_id)
             return actions_for(contact_group, action_deps, contact) if contact is not None else []
 
-        def incoming_actions(contact_id: UUID) -> list[ActionDTO]:
+        def incoming_actions(contact_id: Sqid) -> list[ActionDTO]:
             contact = incoming_contacts.get(contact_id)
             return actions_for(contact_group, action_deps, contact) if contact is not None else []
 
-        def sent_actions(contact_id: UUID) -> list[ActionDTO]:
+        def sent_actions(contact_id: Sqid) -> list[ActionDTO]:
             contact = sent_contacts.get(contact_id)
             return actions_for(contact_group, action_deps, contact) if contact is not None else []
 

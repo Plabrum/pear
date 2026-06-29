@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +26,7 @@ from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.ids import fake_id
 
 # The Match-bound MESSAGE_ACTIONS group keys, as they appear on each ActionDTO.action
 # ("{group}__{key}"). Conversations hydrate exactly these for a viewer who is a party.
@@ -68,7 +68,7 @@ async def test_is_viewer_in_match(graph: DomainGraph, db_session: AsyncSession) 
     assert await is_viewer_in_match(db_session, graph.dater_c.id, graph.match.id) is False
     assert await is_viewer_in_match(db_session, graph.winger.id, graph.match.id) is False
     # A non-existent match id is also "not in match".
-    assert await is_viewer_in_match(db_session, graph.dater_a.id, uuid4()) is False
+    assert await is_viewer_in_match(db_session, graph.dater_a.id, fake_id()) is False
 
 
 async def test_list_messages_chronological_with_sender(graph: DomainGraph, db_session: AsyncSession) -> None:

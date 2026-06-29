@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from uuid import UUID
 
 from app.domain.dating_profiles.models import DatingProfile
 from app.domain.photos.models import ProfilePhoto
@@ -24,11 +23,12 @@ from app.domain.prompts.models import ProfilePrompt, PromptResponse
 from app.platform.actions.base import ActionGroup
 from app.platform.actions.deps import ActionDeps
 from app.platform.actions.hydrate import actions_for
+from app.utils.sqids import Sqid
 
 # `url_by_media` maps a Media id -> its resolved (presigned/public) URL. The route
 # batches one MediaService resolve over every avatar + photo media id, then hands
 # the map down so the mappers stay synchronous and do no I/O.
-UrlByMedia = dict[UUID, str]
+UrlByMedia = dict[Sqid, str]
 
 
 def _iso(value: datetime | date | None) -> str | None:
@@ -37,7 +37,7 @@ def _iso(value: datetime | date | None) -> str | None:
     return value.isoformat()
 
 
-def _resolve(media_id: UUID | None, url_by_media: UrlByMedia) -> str | None:
+def _resolve(media_id: Sqid | None, url_by_media: UrlByMedia) -> str | None:
     """A Media id -> its resolved URL (or None when absent/unresolved)."""
     return url_by_media.get(media_id) if media_id is not None else None
 
@@ -143,17 +143,17 @@ ResponseBundle = list[tuple[PromptResponse, ProfileModel | None]]
 PromptBundle = list[tuple[ProfilePrompt, str, ResponseBundle]]
 
 
-def own_media_ids(photos: PhotoBundle, prompts: PromptBundle) -> list[UUID]:
+def own_media_ids(photos: PhotoBundle, prompts: PromptBundle) -> list[Sqid]:
     """Every Media id referenced by an own-dating-profile bundle (photos + author avatars)."""
-    ids: list[UUID] = [photo.media_id for photo, _ in photos]
+    ids: list[Sqid] = [photo.media_id for photo, _ in photos]
     for _, _, responses in prompts:
         ids.extend(author.avatar_media_id for _, author in responses if author and author.avatar_media_id)
     return ids
 
 
-def public_media_ids(profile: ProfileModel, photos: PhotoBundle) -> list[UUID]:
+def public_media_ids(profile: ProfileModel, photos: PhotoBundle) -> list[Sqid]:
     """Every Media id referenced by a public-profile bundle (avatar + approved photos)."""
-    ids: list[UUID] = [photo.media_id for photo, _ in photos]
+    ids: list[Sqid] = [photo.media_id for photo, _ in photos]
     if profile.avatar_media_id is not None:
         ids.append(profile.avatar_media_id)
     return ids

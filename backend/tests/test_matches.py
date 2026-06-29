@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +18,7 @@ from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.ids import fake_id
 from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
@@ -77,7 +77,7 @@ async def test_fetch_match_other_user_id(graph: DomainGraph, db_session: AsyncSe
     # A non-party (winger) gets None -> 404.
     assert await fetch_match_other_user_id(db_session, graph.winger.id, graph.match.id) is None
     # A non-existent match id is also None.
-    assert await fetch_match_other_user_id(db_session, graph.dater_a.id, uuid4()) is None
+    assert await fetch_match_other_user_id(db_session, graph.dater_a.id, fake_id()) is None
 
 
 # ── Reads: action hydration on MatchSummary ──────────────────────────────────

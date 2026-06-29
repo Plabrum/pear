@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID
 
 from app.domain.contacts.schemas import (
     DaterSummary,
@@ -18,6 +17,7 @@ from app.domain.dating_profiles.enums import Interest
 from app.domain.profiles.enums import Gender
 from app.platform.actions.schemas import ActionDTO
 from app.platform.media.client import BaseMediaClient
+from app.utils.sqids import Sqid
 
 
 def _iso(value: datetime | None) -> str:
@@ -34,9 +34,9 @@ def _avatar_url(key: str | None, media: BaseMediaClient) -> str | None:
 
 @dataclass
 class WingpersonRow:
-    id: UUID
+    id: Sqid
     created_at: datetime
-    winger_id: UUID | None
+    winger_id: Sqid | None
     winger_chosen_name: str | None
     winger_gender: Gender | None
     winger_avatar_url: str | None
@@ -44,17 +44,17 @@ class WingpersonRow:
 
 @dataclass
 class IncomingInvitationRow:
-    id: UUID
+    id: Sqid
     created_at: datetime
-    dater_id: UUID | None
+    dater_id: Sqid | None
     dater_chosen_name: str | None
 
 
 @dataclass
 class WingingForDaterRow:
-    id: UUID
+    id: Sqid
     created_at: datetime
-    dater_id: UUID | None
+    dater_id: Sqid | None
     dater_chosen_name: str | None
     dater_avatar_url: str | None
     dater_interests: list[Interest] | None
@@ -63,10 +63,10 @@ class WingingForDaterRow:
 
 @dataclass
 class SentInvitationRow:
-    id: UUID
+    id: Sqid
     created_at: datetime
     phone_number: str
-    winger_id: UUID | None
+    winger_id: Sqid | None
     winger_chosen_name: str | None
 
 
@@ -74,7 +74,7 @@ class SentInvitationRow:
 class WingingForTabRow:
     """A dater the caller actively wings for — the minimal `{id, name}` tab projection."""
 
-    id: UUID
+    id: Sqid
     chosen_name: str | None
     created_at: datetime | None
 

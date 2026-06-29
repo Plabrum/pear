@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from litestar import Controller, Router, get
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +16,7 @@ from app.platform.actions.enums import ActionGroupType
 from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
+from app.utils.sqids import Sqid
 
 
 class MessagesController(Controller):
@@ -25,10 +24,10 @@ class MessagesController(Controller):
 
     path = ""
 
-    @get("/matches/{matchId:uuid}/messages", operation_id="getApiMatchesMatchIdMessages")
+    @get("/matches/{matchId:str}/messages", operation_id="getApiMatchesMatchIdMessages")
     async def list_messages(
         self,
-        matchId: UUID,
+        matchId: Sqid,
         user: User,
         transaction: AsyncSession,
         limit: int = 50,

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from unittest.mock import MagicMock
-from uuid import uuid4
 
 import pytest
 from msgspec import UNSET
@@ -53,6 +52,7 @@ from app.platform.media.service import MediaService
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.ids import fake_id
 from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
@@ -178,7 +178,7 @@ async def test_get_own_dating_profile_bundle(graph: DomainGraph, db_session: Asy
 
 
 async def test_get_own_dating_profile_returns_none_when_absent(db_session: AsyncSession) -> None:
-    assert await fetch_own_dating_profile(db_session, uuid4()) is None
+    assert await fetch_own_dating_profile(db_session, fake_id()) is None
 
 
 async def test_get_public_profile(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -205,7 +205,7 @@ async def test_get_public_profile(graph: DomainGraph, db_session: AsyncSession) 
 
 
 async def test_get_public_profile_missing_returns_none(db_session: AsyncSession) -> None:
-    assert await fetch_public_profile(db_session, uuid4()) is None
+    assert await fetch_public_profile(db_session, fake_id()) is None
 
 
 async def test_public_profile_only_serves_approved_photos(graph: DomainGraph, db_session: AsyncSession) -> None:

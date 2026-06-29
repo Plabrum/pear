@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from enum import StrEnum
 from typing import ClassVar
-from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,11 +33,12 @@ from app.platform.auth.principal import User
 from app.platform.queue.enums import TaskName
 from app.platform.queue.transactions import dispatch_task
 from app.platform.state_machine.roles import Role
+from app.utils.sqids import Sqid
 
 SUGGESTION_PUSH_TITLE = "New profile suggestion 👀"
 
 
-async def _is_fresh_mutual(transaction: AsyncSession, user_a: UUID, user_b: UUID) -> bool:
+async def _is_fresh_mutual(transaction: AsyncSession, user_a: Sqid, user_b: Sqid) -> bool:
     """True when the pair just became mutually approved and no match exists yet.
 
     Read under the caller's OWN RLS scope: the Like actor is the actor of
@@ -116,8 +116,8 @@ class Like(BaseObjectAction[DatingProfile, EmptyActionData]):
                 transaction,
                 deps.request,
                 TaskName.FORM_MATCH,
-                actor_id=str(actor_id),
-                recipient_id=str(recipient_id),
+                actor_id=int(actor_id),
+                recipient_id=int(recipient_id),
             )
         return ActionExecutionResponse(
             message="It's a match!" if fresh_match else "Liked",
@@ -131,7 +131,7 @@ class Like(BaseObjectAction[DatingProfile, EmptyActionData]):
             # Non-null => the client shows the match overlay. The real match id is
             # not known here (the task creates the row); a sentinel preserves the
             # existing `created_id != null` contract without forging a match row.
-            created_id=uuid4() if fresh_match else None,
+            created_id=Sqid(0) if fresh_match else None,
         )
 
 

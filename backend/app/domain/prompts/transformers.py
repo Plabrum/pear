@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from app.domain.profiles.models import Profile
 from app.domain.prompts.models import ProfilePrompt, PromptResponse, PromptTemplate
@@ -17,13 +16,14 @@ from app.domain.prompts.schemas import (
 from app.platform.actions.base import ActionGroup
 from app.platform.actions.deps import ActionDeps
 from app.platform.actions.hydrate import actions_for
+from app.utils.sqids import Sqid
 
 if TYPE_CHECKING:
     from app.domain.prompts.queries import AuthoredResponseRow
 
 # `url_by_media` maps a Media id -> its resolved URL; the route batches one
 # MediaService resolve over every response-author avatar, then hands it down.
-UrlByMedia = dict[UUID, str]
+UrlByMedia = dict[Sqid, str]
 
 
 def _iso(value: datetime | date | None) -> str:
@@ -32,7 +32,7 @@ def _iso(value: datetime | date | None) -> str:
     return value.isoformat()
 
 
-def _resolve(media_id: UUID | None, url_by_media: UrlByMedia) -> str | None:
+def _resolve(media_id: Sqid | None, url_by_media: UrlByMedia) -> str | None:
     return url_by_media.get(media_id) if media_id is not None else None
 
 
@@ -75,7 +75,7 @@ def row_to_prompt_response(
 ResponseBundle = list[tuple[PromptResponse, Profile | None]]
 
 
-def prompt_bundle_media_ids(bundles: list[tuple[ProfilePrompt, str, ResponseBundle]]) -> list[UUID]:
+def prompt_bundle_media_ids(bundles: list[tuple[ProfilePrompt, str, ResponseBundle]]) -> list[Sqid]:
     """Every author-avatar Media id referenced across a list of prompt bundles."""
     return [
         author.avatar_media_id

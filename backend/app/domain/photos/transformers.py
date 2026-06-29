@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from uuid import UUID
 
 from app.domain.photos.models import ProfilePhoto
 from app.domain.photos.queries import PhotoRow, SuggestedPhotoRow
@@ -15,6 +14,7 @@ from app.platform.actions.base import ActionGroup
 from app.platform.actions.deps import ActionDeps
 from app.platform.actions.hydrate import actions_for
 from app.platform.media.client import BaseMediaClient
+from app.utils.sqids import Sqid
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -44,7 +44,7 @@ def photo_to_dto(photo: ProfilePhoto, suggester_name: str | None, url: str | Non
 
 def photos_to_dtos(
     rows: list[PhotoRow],
-    url_by_media: dict[UUID, str],
+    url_by_media: dict[Sqid, str],
     group: ActionGroup,
     deps: ActionDeps,
 ) -> list[Photo]:

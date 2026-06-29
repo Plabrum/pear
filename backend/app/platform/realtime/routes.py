@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from uuid import UUID
 
 from litestar import WebSocket, websocket
 from litestar.channels import ChannelsPlugin
@@ -43,16 +42,16 @@ def _frame_text(frame: object) -> str:
     return _encode(frame).decode()
 
 
-def _session_user_id(socket: WebSocket) -> UUID | None:
+def _session_user_id(socket: WebSocket) -> int | None:
     """Read the authenticated principal's id from the session cookie on the handshake.
 
     SessionAuth runs on the upgrade (the `/ws` route is NOT excluded), so the
     rehydrated `User` principal is on `socket.user` / `socket.scope["user"]`. We
-    take its id (a UUID); no `?token=` fallback.
+    take its id (an int — Sqid is an int subclass); no `?token=` fallback.
     """
     principal = socket.scope.get("user")
     user_id = getattr(principal, "id", None)
-    return user_id if isinstance(user_id, UUID) else None
+    return user_id if isinstance(user_id, int) else None
 
 
 @websocket("/ws")
@@ -98,7 +97,7 @@ async def realtime_ws(
             await _send(_frame_text(SubscribedFrame(channel=channel)))  # idempotent ack
             return
         # RLS-equivalent gate, evaluated under an RLS-scoped tx set to this user.
-        async with rls_transaction(db_session, user_id=str(user_id)) as tx:
+        async with rls_transaction(db_session, user_id=user_id) as tx:
             allowed = await authorize_channel(tx, user_id, channel)
         if not allowed:
             await _send(_frame_text(ErrorFrame(channel=channel, message="Forbidden")))
@@ -166,7 +165,7 @@ async def realtime_ws(
             _announce_presence(realtime, user_id, online=False)
 
 
-def _announce_presence(realtime: RealtimeService, user_id: UUID, *, online: bool) -> None:
+def _announce_presence(realtime: RealtimeService, user_id: int, *, online: bool) -> None:
     """Broadcast a presence change for `user_id` to the list channel + every peer's
     pair channel.
 

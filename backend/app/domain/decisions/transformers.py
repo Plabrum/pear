@@ -2,21 +2,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID
 
 from app.domain.decisions.enums import DecisionType
 from app.domain.decisions.schemas import (
     MySuggestion,
     MySuggestionStatus,
 )
+from app.utils.sqids import Sqid
 
 
 @dataclass
 class SuggestionRow:
-    id: UUID
+    id: Sqid
     decision: DecisionType | None
     has_match: bool
-    dater_id: UUID
+    dater_id: Sqid
     dater_name: str | None
     recipient_name: str | None
     created_at: datetime | None

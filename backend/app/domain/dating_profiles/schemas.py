@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest
 from app.domain.profiles.enums import Gender
 from app.platform.actions.schemas import Actionable
 from app.platform.base.schemas import BaseSchema
+from app.utils.sqids import Sqid
 
 
 class SwipeProfile(Actionable):
@@ -18,8 +17,8 @@ class SwipeProfile(Actionable):
     trio carries the pending winger-suggestion (null in the winger context).
     """
 
-    profileId: UUID
-    userId: UUID
+    profileId: Sqid
+    userId: Sqid
     chosenName: str
     gender: Gender | None
     age: int
@@ -30,7 +29,7 @@ class SwipeProfile(Actionable):
     photos: list[str]
     firstPhoto: str | None
     wingNote: str | None
-    suggestedBy: UUID | None
+    suggestedBy: Sqid | None
     suggesterName: str | None
 
 
@@ -49,7 +48,7 @@ class SuggestActionData(BaseSchema):
     Always creates a *pending* suggestion (decision NULL) the dater must act on.
     """
 
-    daterId: UUID
+    daterId: Sqid
     note: str | None = None
 
 
@@ -61,7 +60,7 @@ class DeclineForDaterData(BaseSchema):
     the URL object, so only `daterId` is carried.
     """
 
-    daterId: UUID
+    daterId: Sqid
 
 
 class ReportActionData(BaseSchema):

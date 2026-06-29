@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from litestar import Controller, Router, get
 from litestar.params import Parameter
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +18,7 @@ from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
 from app.platform.media.client import BaseMediaClient
+from app.utils.sqids import Sqid
 
 
 class DatingProfilesSwipeController(Controller):
@@ -48,8 +47,8 @@ class DatingProfilesSwipeController(Controller):
         page_offset: int = Parameter(query="pageOffset", default=0, ge=0),
         likes_you_only: bool | None = Parameter(query="likesYouOnly", default=None, required=False),
         winger_only: bool | None = Parameter(query="wingerOnly", default=None, required=False),
-        filter_winger_id: UUID | None = Parameter(query="filterWingerId", default=None, required=False),
-        dater_id: UUID | None = Parameter(query="daterId", default=None, required=False),
+        filter_winger_id: Sqid | None = Parameter(query="filterWingerId", default=None, required=False),
+        dater_id: Sqid | None = Parameter(query="daterId", default=None, required=False),
     ) -> list[SwipeProfile]:
         # The winger context (daterId) is gated to an active wingperson, mirroring
         # the former wing-pool 403. RLS additionally scopes the underlying rows.

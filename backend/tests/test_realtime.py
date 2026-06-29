@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 from unittest.mock import MagicMock
-from uuid import uuid4
 
 import pytest
 from litestar import Request
@@ -36,7 +35,9 @@ from app.platform.realtime.channels import (
 )
 from app.platform.realtime.presence import PresenceRegistry
 from app.platform.realtime.service import RealtimeService
+from app.utils.sqids import sqid_encode
 from tests.fixtures.graph import ActingAs, DomainGraph
+from tests.fixtures.ids import fake_id
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
 
@@ -45,12 +46,12 @@ from tests.fixtures.graph import ActingAs, DomainGraph
 
 
 def test_match_channel_name_matches_client() -> None:
-    mid = uuid4()
+    mid = fake_id()
     assert match_channel(mid) == f"messages:match:{mid}"
 
 
 def test_pair_channels_are_sorted_like_the_client() -> None:
-    a, b = uuid4(), uuid4()
+    a, b = fake_id(), fake_id()
     # Sorted by string, regardless of argument order — matches use-presence.ts /
     # use-typing.ts `[a, b].sort().join(':')`.
     assert presence_pair_channel(a, b) == presence_pair_channel(b, a)
@@ -61,7 +62,7 @@ def test_pair_channels_are_sorted_like_the_client() -> None:
 
 
 def test_parse_channel_round_trips() -> None:
-    mid, a, b = uuid4(), uuid4(), uuid4()
+    mid, a, b = fake_id(), fake_id(), fake_id()
     assert parse_channel(match_channel(mid)) == MatchChannel(match_id=mid)
     assert isinstance(parse_channel(MESSAGES_LIST_CHANNEL), MessagesListChannel)
 
@@ -78,8 +79,8 @@ def test_parse_channel_rejects_malformed() -> None:
     assert parse_channel("garbage") is None
     assert parse_channel("messages:match:not-a-uuid") is None
     assert parse_channel("presence:only-one-part") is None
-    assert parse_channel(f"presence:{uuid4()}:not-a-uuid") is None
-    assert parse_channel(f"typing:{uuid4()}") is None
+    assert parse_channel(f"presence:{fake_id()}:not-a-uuid") is None
+    assert parse_channel(f"typing:{fake_id()}") is None
 
 
 # ── Subscribe-time authorization (RLS-equivalent) ────────────────────────────────
@@ -105,11 +106,11 @@ async def test_authorize_match_channel_rejects_non_participants(graph: DomainGra
 
 async def test_authorize_match_channel_rejects_unknown_match(graph: DomainGraph, acting_as: ActingAs) -> None:
     async with acting_as(graph.dater_a.id) as s:
-        assert await authorize_channel(s, graph.dater_a.id, match_channel(uuid4())) is False
+        assert await authorize_channel(s, graph.dater_a.id, match_channel(fake_id())) is False
 
 
 async def test_authorize_pair_channel_requires_membership(db_session: AsyncSession) -> None:
-    a, b, c = uuid4(), uuid4(), uuid4()
+    a, b, c = fake_id(), fake_id(), fake_id()
     presence = presence_pair_channel(a, b)
     typing = typing_pair_channel(a, b)
     # Either member may join their shared pair channel...
@@ -122,11 +123,11 @@ async def test_authorize_pair_channel_requires_membership(db_session: AsyncSessi
 
 
 async def test_authorize_messages_list_open_to_any_user(db_session: AsyncSession) -> None:
-    assert await authorize_channel(db_session, uuid4(), MESSAGES_LIST_CHANNEL) is True
+    assert await authorize_channel(db_session, fake_id(), MESSAGES_LIST_CHANNEL) is True
 
 
 async def test_authorize_unknown_channel_denied(db_session: AsyncSession) -> None:
-    assert await authorize_channel(db_session, uuid4(), "not-a-real-channel") is False
+    assert await authorize_channel(db_session, fake_id(), "not-a-real-channel") is False
 
 
 # ── Presence registry: green-dot derivation + ref counting ───────────────────────
@@ -134,7 +135,7 @@ async def test_authorize_unknown_channel_denied(db_session: AsyncSession) -> Non
 
 def test_presence_online_and_offline() -> None:
     reg = PresenceRegistry()
-    u = uuid4()
+    u = fake_id()
     assert reg.is_online(u) is False
     assert reg.connect(u) is True  # first socket -> NEW arrival
     assert reg.is_online(u) is True
@@ -144,7 +145,7 @@ def test_presence_online_and_offline() -> None:
 
 def test_presence_reference_counts_multiple_sockets() -> None:
     reg = PresenceRegistry()
-    u = uuid4()
+    u = fake_id()
     assert reg.connect(u) is True  # 0 -> 1 : arrival
     assert reg.connect(u) is False  # 1 -> 2 : not a new arrival
     assert reg.is_online(u) is True
@@ -156,7 +157,7 @@ def test_presence_reference_counts_multiple_sockets() -> None:
 
 def test_presence_duplicate_disconnect_is_harmless() -> None:
     reg = PresenceRegistry()
-    u = uuid4()
+    u = fake_id()
     reg.connect(u)
     assert reg.disconnect(u) is True
     assert reg.disconnect(u) is False  # already gone -> no spurious leave
@@ -164,7 +165,7 @@ def test_presence_duplicate_disconnect_is_harmless() -> None:
 
 def test_presence_online_ids_set_excludes_self() -> None:
     reg = PresenceRegistry()
-    me, other = uuid4(), uuid4()
+    me, other = fake_id(), fake_id()
     reg.connect(me)
     reg.connect(other)
     assert reg.online_ids(excluding=me) == {other}
@@ -176,7 +177,7 @@ def test_presence_online_ids_set_excludes_self() -> None:
 
 def _message(match_id, sender_id) -> Message:
     return Message(
-        id=uuid4(),
+        id=fake_id(),
         matchId=match_id,
         senderId=sender_id,
         body="hello",
@@ -193,7 +194,7 @@ async def test_publish_message_fires_only_after_commit(db_session: AsyncSession)
     """
     channels = MagicMock()
     service = RealtimeService(channels)
-    mid, sender = uuid4(), uuid4()
+    mid, sender = fake_id(), fake_id()
 
     # Register the after-commit publish, then assert it has NOT fired yet.
     service.publish_message_after_commit(db_session, mid, _message(mid, sender))
@@ -228,7 +229,7 @@ async def test_publish_message_not_fired_on_rollback() -> None:
     original = event.listen
     event.listen = _listen  # type: ignore[assignment]
     try:
-        service.publish_message_after_commit(tx, uuid4(), _message(uuid4(), uuid4()))
+        service.publish_message_after_commit(tx, fake_id(), _message(fake_id(), fake_id()))
     finally:
         event.listen = original  # type: ignore[assignment]
 
@@ -243,7 +244,7 @@ async def test_publish_message_not_fired_on_rollback() -> None:
 def test_publish_pair_presence_frame_shape() -> None:
     channels = MagicMock()
     service = RealtimeService(channels)
-    a, b = uuid4(), uuid4()
+    a, b = fake_id(), fake_id()
     service.publish_pair_presence(a, b, online=True)
 
     frame, channel = channels.publish.call_args.args
@@ -254,19 +255,20 @@ def test_publish_pair_presence_frame_shape() -> None:
 def test_publish_messages_list_presence_frame_shape() -> None:
     channels = MagicMock()
     service = RealtimeService(channels)
-    ids = {uuid4(), uuid4()}
+    ids = {int(fake_id()), int(fake_id())}
     service.publish_messages_list_presence(ids)
 
     frame, channel = channels.publish.call_args.args
     assert channel == MESSAGES_LIST_CHANNEL
     assert frame["type"] == "presence"
-    assert set(frame["onlineIds"]) == {str(i) for i in ids}
+    # ids ride the wire as their sqid-encoded string form.
+    assert set(frame["onlineIds"]) == {sqid_encode(i) for i in ids}
 
 
 def test_publish_typing_frame_shape() -> None:
     channels = MagicMock()
     service = RealtimeService(channels)
-    a, b = uuid4(), uuid4()
+    a, b = fake_id(), fake_id()
     service.publish_typing(a, b, ts=1234)
 
     frame, channel = channels.publish.call_args.args

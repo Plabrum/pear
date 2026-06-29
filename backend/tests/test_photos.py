@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
 
 import pytest
 from sqlalchemy import select
@@ -35,6 +34,7 @@ from app.platform.media.service import MediaService
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import ActingAs, DomainGraph
+from tests.fixtures.ids import fake_id
 from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
@@ -239,7 +239,7 @@ async def test_create_photo_denied_for_non_wingperson(graph: DomainGraph, db_ses
     deps = _deps(db_session, user_id=graph.dater_c.id)
     data = CreatePhotoData(
         datingProfileId=graph.dating_profile_a.id,
-        mediaId=uuid4(),
+        mediaId=fake_id(),
         displayOrder=9,
     )
     with pytest.raises(NotDaterOrWingpersonError):
@@ -248,7 +248,7 @@ async def test_create_photo_denied_for_non_wingperson(graph: DomainGraph, db_ses
 
 async def test_create_photo_missing_dating_profile(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id)
-    data = CreatePhotoData(datingProfileId=uuid4(), mediaId=uuid4(), displayOrder=0)
+    data = CreatePhotoData(datingProfileId=fake_id(), mediaId=fake_id(), displayOrder=0)
     with pytest.raises(DatingProfileNotFoundError):
         await CreatePhoto.execute(data, db_session, deps.user, deps)
 

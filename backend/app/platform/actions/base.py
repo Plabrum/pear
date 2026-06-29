@@ -6,7 +6,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from enum import Enum, StrEnum
 from typing import Any, ClassVar
-from uuid import UUID
 
 from litestar.exceptions import NotFoundException, PermissionDeniedException
 from msgspec import Struct
@@ -25,6 +24,7 @@ from app.platform.actions.schemas import (
 )
 from app.platform.auth.principal import User
 from app.platform.base.models import BaseDBModel
+from app.utils.sqids import Sqid
 
 logger = logging.getLogger(__name__)
 
@@ -193,7 +193,7 @@ class ActionGroup:
             raise NotFoundException(detail=f"Action {action_key} not found")
         return self.actions[action_key]
 
-    async def get_object(self, object_id: UUID, transaction: AsyncSession) -> BaseDBModel | None:
+    async def get_object(self, object_id: Sqid, transaction: AsyncSession) -> BaseDBModel | None:
         """Get object by id using the action group's model type.
 
         Returns `None` when the row is not visible (id absent or hidden by RLS).
@@ -212,7 +212,7 @@ class ActionGroup:
         self,
         data: Any,  # Discriminated union instance
         deps: ActionDeps,
-        object_id: UUID | None = None,
+        object_id: Sqid | None = None,
     ) -> ActionExecutionResponse:
         """Execute an action with proper dependency injection."""
         action_class: type[BaseAction] = self.action_registry._struct_to_action[type(data)]

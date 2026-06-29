@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,6 +44,7 @@ from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
 from tests.fixtures.graph import DomainGraph
+from tests.fixtures.ids import fake_id
 from tests.fixtures.media import local_media
 
 # `asyncio_mode = "auto"` (pyproject.toml) runs `async def test_*` without a marker.
@@ -135,7 +135,7 @@ async def test_fetch_winging_for_tabs_only_active_edges(graph: DomainGraph, db_s
 
 
 def test_rows_to_winging_for_tabs_dedupes_preserving_order() -> None:
-    d1, d2 = uuid4(), uuid4()
+    d1, d2 = fake_id(), fake_id()
     rows = [
         WingingForTabRow(id=d1, chosen_name="Dana", created_at=datetime(2026, 1, 3, tzinfo=UTC)),
         WingingForTabRow(id=d2, chosen_name="Drew", created_at=datetime(2026, 1, 2, tzinfo=UTC)),

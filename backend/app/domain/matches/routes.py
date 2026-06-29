@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 from litestar import Controller, Router, get
 from litestar.exceptions import NotFoundException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +18,7 @@ from app.platform.actions.hydrate import resolve_group
 from app.platform.auth.guards import requires_session
 from app.platform.auth.principal import User
 from app.platform.media.client import BaseMediaClient
+from app.utils.sqids import Sqid
 
 
 class MatchesController(Controller):
@@ -37,8 +36,8 @@ class MatchesController(Controller):
         message_group = resolve_group(ActionGroupType.MESSAGE_ACTIONS)
         return [await row_to_match(r, media, message_group, action_deps) for r in rows]
 
-    @get("/{matchId:uuid}/sheet", operation_id="getApiMatchesMatchIdSheet")
-    async def get_match_sheet(self, matchId: UUID, user: User, transaction: AsyncSession) -> MatchSheet:
+    @get("/{matchId:str}/sheet", operation_id="getApiMatchesMatchIdSheet")
+    async def get_match_sheet(self, matchId: Sqid, user: User, transaction: AsyncSession) -> MatchSheet:
         other_user_id = await fetch_match_other_user_id(transaction, user.id, matchId)
         if other_user_id is None:
             raise NotFoundException("Match not found")

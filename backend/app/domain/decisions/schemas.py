@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from typing import Literal
-from uuid import UUID
 
 from app.platform.base.schemas import BaseSchema
+from app.utils.sqids import Sqid
 
 # ── My-suggestions read (suggestions I made as a winger) ───────────────────────
 
@@ -14,11 +14,11 @@ class MySuggestion(BaseSchema):
     """One card I suggested as a winger, with its computed status.
 
     The decision id is prefixed with `suggestion:` (see transformers), so `id` is a
-    plain string, not a UUID.
+    plain string, not a Sqid.
     """
 
     id: str
-    daterId: UUID
+    daterId: Sqid
     daterName: str
     suggestedName: str
     status: MySuggestionStatus

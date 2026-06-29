@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from uuid import UUID
-
 import msgspec
 from msgspec import UNSET, UnsetType
 
@@ -9,12 +7,13 @@ from app.domain.dating_profiles.enums import City, DatingStatus, Interest, Relig
 from app.domain.profiles.enums import Gender, UserRole
 from app.platform.actions.schemas import Actionable, ActionableDetail
 from app.platform.base.schemas import BaseSchema
+from app.utils.sqids import Sqid
 
 # ── Base profile ─────────────────────────────────────────────────────────────
 
 
 class Profile(ActionableDetail):
-    id: UUID
+    id: Sqid
     chosenName: str | None
     avatarUrl: str | None
     phoneNumber: str | None
@@ -36,34 +35,34 @@ class UpdateProfileData(BaseSchema):
     gender: Gender | None | UnsetType = UNSET
     role: UserRole | UnsetType = UNSET
     pushToken: str | None | UnsetType = UNSET
-    avatarMediaId: UUID | None | UnsetType = UNSET
+    avatarMediaId: Sqid | None | UnsetType = UNSET
 
 
 # ── Dating profile (own) ─────────────────────────────────────────────────────
 
 
 class PromptResponseAuthor(BaseSchema):
-    id: UUID
+    id: Sqid
     chosenName: str | None
     avatarUrl: str | None
 
 
 class OwnPromptResponse(Actionable):
-    id: UUID
+    id: Sqid
     message: str
     isApproved: bool
-    userId: UUID
+    userId: Sqid
     createdAt: str
     author: PromptResponseAuthor | None
 
 
 class PromptTemplateRef(BaseSchema):
-    id: UUID
+    id: Sqid
     question: str
 
 
 class OwnProfilePrompt(Actionable):
-    id: UUID
+    id: Sqid
     answer: str
     createdAt: str
     template: PromptTemplateRef
@@ -71,22 +70,22 @@ class OwnProfilePrompt(Actionable):
 
 
 class PhotoSuggester(BaseSchema):
-    id: UUID
+    id: Sqid
     chosenName: str | None
 
 
 class OwnProfilePhoto(Actionable):
-    id: UUID
+    id: Sqid
     storageUrl: str
     displayOrder: int
     approvedAt: str | None
-    suggesterId: UUID | None
+    suggesterId: Sqid | None
     suggester: PhotoSuggester | None
 
 
 class OwnDatingProfile(ActionableDetail):
-    id: UUID
-    userId: UUID
+    id: Sqid
+    userId: Sqid
     bio: str | None
     city: City
     interestedGender: list[Gender]
@@ -141,22 +140,22 @@ class UpdateDatingProfileData(BaseSchema):
 
 
 class PublicProfilePhoto(BaseSchema):
-    id: UUID
+    id: Sqid
     storageUrl: str
     displayOrder: int
     approvedAt: str | None
-    suggesterId: UUID | None
+    suggesterId: Sqid | None
 
 
 class PublicProfilePrompt(BaseSchema):
-    id: UUID
+    id: Sqid
     answer: str
     createdAt: str
     template: PromptTemplateRef
 
 
 class PublicDatingProfile(Actionable):
-    id: UUID
+    id: Sqid
     bio: str | None
     city: City
     interests: list[Interest]
@@ -166,7 +165,7 @@ class PublicDatingProfile(Actionable):
 
 
 class PublicProfile(ActionableDetail):
-    id: UUID
+    id: Sqid
     chosenName: str | None
     avatarUrl: str | None
     datingProfile: PublicDatingProfile | None

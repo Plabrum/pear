@@ -4,7 +4,6 @@ import hashlib
 import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,7 +13,6 @@ from app.domain.profiles.enums import UserRole
 from app.domain.profiles.models import Profile
 from app.platform.auth.enums import AuthProvider
 from app.platform.auth.models import AuthIdentity, MagicLinkToken
-from app.utils.deps import set_request_user
 
 
 class AuthService:
@@ -81,9 +79,9 @@ class AuthService:
         it once, on first authorization). Returns `(profile, created)`.
 
         Runs on the unauthenticated bootstrap path with no actor yet set. Identity
-        lookups touch `auth_identities` (no RLS) and `profiles` (public select), so
-        no escape is needed; the only RLS-gated write is the profile INSERT, which
-        `_create_profile` scopes to the new profile's own id (id = current_user_id()).
+        lookups touch `auth_identities` and `profiles`, neither of which carries RLS,
+        and the profile INSERT is likewise unguarded at the DB — so no actor scoping
+        or system-mode escape is needed here.
         """
         result = await self.db.execute(
             select(AuthIdentity).where(
@@ -111,14 +109,13 @@ class AuthService:
     async def _create_profile(self, *, name: str | None = None) -> Profile:
         """Create a bootstrap profile row. Onboarding fills in role/chosen_name.
 
-        The bootstrap acts AS the new user, not as a system actor: we generate the
-        profile's id up front and pin `app.user_id` to it so the `profiles_insert`
-        WITH CHECK (`id = current_user_id()`) is satisfied under the user's OWN
-        scope. `SET LOCAL` is transaction-scoped, so it cannot leak across requests.
+        The `profiles` identity table carries no RLS (see `rls_policies._RLS_TABLES`),
+        so the unauthenticated first-login bootstrap just inserts the row — no actor
+        scoping or system-mode escape needed. The id is assigned by the serial PK and
+        comes back through `SqidType`'s result processor, so `profile.id` is a `Sqid`
+        (serialises to its sqid string in the login response, matching the /me path).
         """
-        new_id = uuid4()
-        await set_request_user(self.db, new_id)
-        profile = Profile(id=new_id)
+        profile = Profile()
         if name:
             profile.chosen_name = name
         # An email login records its address as the identity row's subject; the
@@ -127,7 +124,7 @@ class AuthService:
         await self.db.flush()
         return profile
 
-    async def load_profile(self, profile_id: UUID) -> Profile | None:
+    async def load_profile(self, profile_id: int) -> Profile | None:
         """Load a profile by id."""
         return await self.db.get(Profile, profile_id)
 

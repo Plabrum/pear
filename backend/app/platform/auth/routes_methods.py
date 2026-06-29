@@ -27,11 +27,11 @@ from app.platform.comms.service.emails import EmailService
 def _start_session(request: Request, profile: Profile) -> UserOut:
     """Set the cookie session for `profile` and return its serialized user.
 
-    The session payload is the minimal `{"user_id": <uuid str>}`; the request's
+    The session payload is the minimal `{"user_id": <int>}`; the request's
     principal is rehydrated from it on subsequent requests by the SessionAuth
     `retrieve_user_handler`.
     """
-    request.set_session({"user_id": str(profile.id)})
+    request.set_session({"user_id": int(profile.id)})
     return user_out_from_principal(User.from_profile(profile))
 
 

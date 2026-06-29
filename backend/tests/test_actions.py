@@ -1,5 +1,4 @@
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
 
 import pytest
 from litestar.exceptions import PermissionDeniedException
@@ -13,6 +12,7 @@ from app.platform.actions.schemas import build_action_union
 from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
+from tests.fixtures.ids import fake_id
 from tests.fixtures.sample_domain.actions import ActivateWidget, sample_widget_actions
 from tests.fixtures.sample_domain.models import SampleStatus
 
@@ -21,7 +21,7 @@ class FakeWidget:
     __tablename__ = "sample_widgets"
 
     def __init__(self, state: SampleStatus = SampleStatus.DRAFT) -> None:
-        self.id = uuid4()
+        self.id = fake_id()
         self.state = state
         self.name = "test"
 
@@ -32,7 +32,7 @@ def _make_deps(*, role: Role = Role.DATER) -> ActionDeps:
     session.flush = AsyncMock()
     return ActionDeps(
         transaction=session,
-        user=User(id=uuid4(), role=role),
+        user=User(id=fake_id(), role=role),
         request=MagicMock(),
         config=MagicMock(),
         push=MagicMock(),
