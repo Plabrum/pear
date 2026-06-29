@@ -33,7 +33,6 @@ class UpdateProfileData(BaseSchema):
     dateOfBirth: str | None | UnsetType = UNSET
     phoneNumber: str | None | UnsetType = UNSET
     gender: Gender | None | UnsetType = UNSET
-    role: UserRole | UnsetType = UNSET
     pushToken: str | None | UnsetType = UNSET
     avatarMediaId: Sqid | None | UnsetType = UNSET
 
@@ -132,7 +131,6 @@ class UpdateDatingProfileData(BaseSchema):
     religion: Religion | UnsetType = UNSET
     religiousPreference: Religion | None | UnsetType = UNSET
     interests: list[Interest] | UnsetType = UNSET
-    datingStatus: DatingStatus | UnsetType = UNSET
     isActive: bool | UnsetType = UNSET
 
 

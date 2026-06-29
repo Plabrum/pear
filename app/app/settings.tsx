@@ -13,7 +13,12 @@ import {
   getGetApiDatingProfilesMeQueryKey,
   getGetApiProfilesMeQueryKey,
 } from '@/lib/api/generated/profiles/profiles';
-import { updateDatingProfile } from '@/lib/api/actions';
+import {
+  switchToWinger,
+  switchToDater,
+  pauseDating,
+  resumeDating,
+} from '@/lib/api/actions';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import { View, Text, ScrollView, Pressable, SafeAreaView } from '@/lib/tw';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
@@ -112,14 +117,28 @@ function SettingsScreenInner() {
   const wingCount = wingpeopleData.wingpeople.length;
   const phoneDetail = profile?.phoneNumber ?? undefined;
 
-  const currentStatus =
-    datingProfile?.datingStatus ?? (profile?.role === 'winger' ? 'winging' : undefined);
+  // "Winging" is no longer a dating_status — it's role === winger. Project the two
+  // independent lifecycles (profile role + dating status) back onto the 3-way UI.
+  const isWinger = profile?.role === 'winger';
+  const currentStatus = isWinger ? 'winging' : datingProfile?.datingStatus;
   const statusDetail = currentStatus ? STATUS_LABEL[currentStatus] : undefined;
 
   const updateStatus = useMutation({
-    mutationFn: (datingStatus: 'open' | 'break' | 'winging') => {
-      if (!datingProfile) throw new Error('No dating profile');
-      return updateDatingProfile(datingProfile.id, { datingStatus });
+    mutationFn: async (target: 'open' | 'break' | 'winging') => {
+      if (!profile) throw new Error('No profile');
+      if (target === 'winging') {
+        if (!isWinger) await switchToWinger(profile.id);
+        return;
+      }
+      // target is open|break — first leave winger mode, then set the dating status.
+      if (isWinger) await switchToDater(profile.id);
+      if (!datingProfile) return;
+      if (target === 'break' && datingProfile.datingStatus !== 'break') {
+        await pauseDating(datingProfile.id);
+      }
+      if (target === 'open' && datingProfile.datingStatus !== 'open') {
+        await resumeDating(datingProfile.id);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
@@ -130,7 +149,7 @@ function SettingsScreenInner() {
   });
 
   const handleSelectStatus = (value: 'open' | 'break' | 'winging') => {
-    if (!datingProfile || value === datingProfile.datingStatus) {
+    if (value === currentStatus) {
       setStatusPickerVisible(false);
       return;
     }

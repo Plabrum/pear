@@ -92,8 +92,9 @@ async def test_get_own_profile(graph: DomainGraph, db_session: AsyncSession) -> 
     # gender serializes by .value through msgspec -> matches the Zod enum wire form.
     assert dto.gender is Gender.MALE
     # The owner sees the edit action on their own profile row.
-    assert _keys(dto.actions) == {"update"}
-    update = dto.actions[0]
+    # A dater also sees the role transition into winging ("just winging").
+    assert _keys(dto.actions) == {"update", "switch_to_winger"}
+    update = next(a for a in dto.actions if a.action.endswith("__update"))
     assert update.action_group_type == ActionGroupType.PROFILE_ACTIONS
 
 
@@ -158,7 +159,8 @@ async def test_get_own_dating_profile_bundle(graph: DomainGraph, db_session: Asy
     # ── Hydrated actions, viewed as the owning dater ──────────────────────────
     # base -> the EDIT group (DATING_PROFILE_ACTIONS), never the swipe group. The
     # owner sees `update`; `create` is a top-level action so it never rides on a row.
-    assert _keys(dto.actions) == {"update"}
+    # An OPEN dating profile also offers `pause` (take a break).
+    assert _keys(dto.actions) == {"update", "pause"}
     assert all(a.action_group_type == ActionGroupType.DATING_PROFILE_ACTIONS for a in dto.actions)
 
     # Approved (self-uploaded) photo: owner may only delete it — approve/reject gate
@@ -316,9 +318,10 @@ async def test_update_profile_sets_avatar_media_id(graph: DomainGraph, db_sessio
 async def test_update_dating_profile_mutates_row(graph: DomainGraph, db_session: AsyncSession) -> None:
     deps = _deps(db_session, user_id=graph.dater_a.id)
     dp = graph.dating_profile_a
+    # dating_status (now `state`) is NOT a generic-PATCH field — it moves through the
+    # transition actions; the generic update only touches descriptive fields.
     data = UpdateDatingProfileData(
         bio="Updated bio",
-        datingStatus=DatingStatus.WINGING,
         interests=[Interest.ART, Interest.MUSIC],
     )
 
@@ -329,13 +332,12 @@ async def test_update_dating_profile_mutates_row(graph: DomainGraph, db_session:
     base = await fetch_dating_profile_base(db_session, graph.dater_a.id)
     assert base is not None
     assert base.bio == "Updated bio"
-    assert base.dating_status == DatingStatus.WINGING
     assert base.interests == [Interest.ART, Interest.MUSIC]
 
 
 async def test_create_dating_profile_inserts(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_c has a dating profile in the graph; create one for a fresh profile.
-    new_profile = ProfileModel(chosen_name="Fresh", role=UserRole.DATER, gender=Gender.FEMALE)
+    new_profile = ProfileModel(chosen_name="Fresh", state=UserRole.DATER, gender=Gender.FEMALE)
     db_session.add(new_profile)
     await db_session.flush()
 
@@ -358,8 +360,8 @@ async def test_create_dating_profile_inserts(graph: DomainGraph, db_session: Asy
     assert base.city == City.NEW_YORK
     assert base.age_from == 25
     assert base.bio == "Hello"
-    # datingStatus defaults to 'open' when omitted.
-    assert base.dating_status == DatingStatus.OPEN
+    # dating status defaults to OPEN when omitted.
+    assert base.state == DatingStatus.OPEN
 
 
 # ── Actions: gate denials ───────────────────────────────────────────────────────

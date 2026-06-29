@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from app.domain.photos.enums import PhotoApprovalState
 from app.domain.photos.models import ProfilePhoto
 from app.domain.photos.queries import PhotoRow, SuggestedPhotoRow
 from app.domain.photos.schemas import (
@@ -59,9 +60,9 @@ def photos_to_dtos(
 
 
 def _suggested_status(row: SuggestedPhotoRow) -> SuggestedPhotoStatus:
-    if row.rejected_at is not None:
+    if row.state is PhotoApprovalState.REJECTED:
         return "not_accepted"
-    if row.approved_at is not None:
+    if row.state is PhotoApprovalState.APPROVED:
         return "approved"
     return "pending"
 

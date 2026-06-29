@@ -12,7 +12,7 @@ import {
   getGetApiDatingProfilesMeQueryKey,
   getApiDatingProfilesMe,
 } from '@/lib/api/generated/profiles/profiles';
-import { updateMyProfile, updateDatingProfile } from '@/lib/api/actions';
+import { switchToDater } from '@/lib/api/actions';
 import type { OwnDatingProfile } from '@/lib/api/generated/model';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import { View, Text, Pressable, SafeAreaView } from '@/lib/tw';
@@ -148,8 +148,6 @@ function ProfileScreenInner() {
     defaultValues: datingProfile ?? undefined,
   });
 
-  const datingStatus = form.watch('datingStatus');
-
   const handleRefresh = useCallback(async () => {
     const fresh = await getApiDatingProfilesMe();
     if (fresh) {
@@ -158,11 +156,12 @@ function ProfileScreenInner() {
     }
   }, [queryClient, form]);
 
-  // ── Role = winger ─────────────────────────────────────────────────────────
+  // ── Role = winger (this includes a dater who switched to "just winging" — their
+  //    dating profile is kept but hidden until they switch back) ────────────────
   if (profile?.role === 'winger') {
     const handleSwitchToDater = async () => {
       try {
-        await updateMyProfile(userId, { role: 'dater' });
+        await switchToDater(userId);
         queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
       } catch {
@@ -178,9 +177,11 @@ function ProfileScreenInner() {
           userId={userId}
           avatarUrl={profile.avatarUrl ?? null}
           banner={{
-            title: 'Want to start dating too?',
-            sub: 'Set up a dater profile and start swiping.',
-            cta: 'Start dating',
+            title: datingProfile ? "You're in winging mode" : 'Want to start dating too?',
+            sub: datingProfile
+              ? 'Resume dating to show your profile again.'
+              : 'Set up a dater profile and start swiping.',
+            cta: datingProfile ? 'Resume dating' : 'Start dating',
             onPress: handleSwitchToDater,
           }}
         />
@@ -189,38 +190,6 @@ function ProfileScreenInner() {
   }
 
   if (!datingProfile) return null; // routing should prevent this
-
-  // ── datingStatus = winging ───────────────────────────────────────────────
-  if (datingStatus === 'winging') {
-    const handleResumeDating = async () => {
-      form.setValue('datingStatus', 'open');
-      try {
-        await updateDatingProfile(datingProfile.id, { datingStatus: 'open' });
-        queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
-      } catch {
-        form.setValue('datingStatus', 'winging');
-        toast.error("Couldn't update status. Try again.");
-      }
-    };
-
-    return (
-      <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
-        <ProfileHeader />
-        <WingerView
-          name={profile?.chosenName ?? null}
-          userId={userId}
-          avatarUrl={profile?.avatarUrl ?? null}
-          banner={{
-            title: "You're in winging mode",
-            sub: 'Resume dating to set up your own profile.',
-            cta: 'Resume dating',
-            onPress: handleResumeDating,
-          }}
-        />
-      </SafeAreaView>
-    );
-  }
 
   // ── Dater view ────────────────────────────────────────────────────────────
   const wingItems = wingpeople.map((w) => ({

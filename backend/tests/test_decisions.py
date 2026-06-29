@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import config
 from app.domain.dating_profiles.actions import Like
 from app.domain.dating_profiles.enums import City, Interest
-from app.domain.decisions.enums import DecisionType
+from app.domain.decisions.enums import DecisionState
 from app.domain.decisions.models import Decision
 from app.domain.decisions.queries import (
     fetch_my_suggestions,
@@ -100,7 +100,7 @@ async def test_fetch_my_suggestions_empty_for_non_suggester(graph: DomainGraph, 
 def test_transform_my_suggestion_matched() -> None:
     row = SuggestionRow(
         id=fake_id(),
-        decision=DecisionType.APPROVED,
+        state=DecisionState.APPROVED,
         has_match=True,
         dater_id=fake_id(),
         dater_name="Alex",
@@ -113,7 +113,7 @@ def test_transform_my_suggestion_matched() -> None:
 def test_transform_my_suggestion_not_accepted() -> None:
     row = SuggestionRow(
         id=fake_id(),
-        decision=DecisionType.DECLINED,
+        state=DecisionState.DECLINED,
         has_match=False,
         dater_id=fake_id(),
         dater_name="Alex",
@@ -147,7 +147,7 @@ async def test_merged_like_flips_winger_pending_row(graph: DomainGraph, db_sessi
         .all()
     )
     assert len(rows) == 1
-    assert rows[0].decision == DecisionType.APPROVED
+    assert rows[0].state == DecisionState.APPROVED
     assert rows[0].suggested_by == graph.winger.id
 
     # The winger's people-activity for this card now reports "matched".
@@ -175,8 +175,8 @@ async def test_form_match_creates_on_mutual(graph: DomainGraph, db_session: Asyn
     # dater_a and dater_c mutually approve, with no match yet — the task forms it.
     db_session.add_all(
         [
-            Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, decision=DecisionType.APPROVED),
-            Decision(actor_id=graph.dater_c.id, recipient_id=graph.dater_a.id, decision=DecisionType.APPROVED),
+            Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, state=DecisionState.APPROVED),
+            Decision(actor_id=graph.dater_c.id, recipient_id=graph.dater_a.id, state=DecisionState.APPROVED),
         ]
     )
     await db_session.flush()
@@ -208,7 +208,7 @@ async def test_form_match_is_idempotent(graph: DomainGraph, db_session: AsyncSes
 
 async def test_form_match_noop_when_not_mutual(graph: DomainGraph, db_session: AsyncSession) -> None:
     # Only one side approved -> no match is formed (the second like will re-enqueue).
-    db_session.add(Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, decision=DecisionType.APPROVED))
+    db_session.add(Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, state=DecisionState.APPROVED))
     await db_session.flush()
 
     await form_match(

@@ -1,8 +1,10 @@
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.domain.prompts.enums import ApprovalState
 from app.platform.base.models import BaseDBModel
 from app.platform.base.rls_mixins import UserScopedMixin
+from app.platform.state_machine.models import StateMachineMixin
 from app.utils.sqids import Sqid, SqidType
 
 
@@ -47,7 +49,9 @@ class ProfilePrompt(BaseDBModel, UserScopedMixin, user_id_column="owner_id"):
     )
 
 
-class PromptResponse(BaseDBModel):
+class PromptResponse(
+    StateMachineMixin(state_enum=ApprovalState, initial_state=ApprovalState.PENDING),
+):
     __tablename__ = "prompt_responses"
 
     # user_id not null references profiles(id) on delete cascade -- the author
@@ -73,20 +77,8 @@ class PromptResponse(BaseDBModel):
     )
     # message text not null
     message: Mapped[str] = mapped_column(sa.Text, nullable=False)
-    # is_approved bool not null default false
-    is_approved: Mapped[bool] = mapped_column(
-        sa.Boolean,
-        nullable=False,
-        default=False,
-        server_default=sa.false(),
-    )
-    # is_rejected boolean not null default false
-    is_rejected: Mapped[bool] = mapped_column(
-        sa.Boolean,
-        nullable=False,
-        default=False,
-        server_default=sa.false(),
-    )
+    # Approval lifecycle (PENDING|APPROVED|REJECTED) is the canonical `state` column
+    # added by StateMachineMixin — driven through ApprovePromptResponse's transition.
 
     profile_prompt: Mapped[ProfilePrompt] = relationship(
         back_populates="responses",

@@ -90,8 +90,8 @@ function AppShell() {
 
   const needsOnboarding =
     !!session && (!profile?.chosenName || (!datingProfile && profile?.role !== 'winger'));
-  const isWinger =
-    !!session && (profile?.role === 'winger' || datingProfile?.datingStatus === 'winging');
+  // `role` is the single source of current mode — "winging" is just role === winger.
+  const isWinger = !!session && profile?.role === 'winger';
   const pendingInvite = peekPendingWingerInvite();
 
   const gate = resolveGate({

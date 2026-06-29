@@ -13,13 +13,15 @@ from app.domain.contacts.enums import WingpersonStatus
 from app.domain.contacts.models import Contact
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest, Religion
 from app.domain.dating_profiles.models import DatingProfile
-from app.domain.decisions.enums import DecisionType
+from app.domain.decisions.enums import DecisionState
 from app.domain.decisions.models import Decision
 from app.domain.matches.models import Match
 from app.domain.messages.models import Message
+from app.domain.photos.enums import PhotoApprovalState
 from app.domain.photos.models import ProfilePhoto
 from app.domain.profiles.enums import Gender, UserRole
 from app.domain.profiles.models import Profile
+from app.domain.prompts.enums import ApprovalState
 from app.domain.prompts.models import ProfilePrompt, PromptResponse, PromptTemplate
 from app.platform.media.enums import MediaState
 from app.platform.media.models import Media
@@ -52,7 +54,7 @@ class DomainGraph:
     dating_profile_b: DatingProfile
     dating_profile_c: DatingProfile  # active, so its public profile is discoverable
     contact: Contact
-    suggestion: Decision  # winger-suggested card for dater_a (decision IS NULL)
+    suggestion: Decision  # winger-suggested card for dater_a (PENDING)
     decision: Decision  # dater_a approved dater_b
     match: Match  # dater_a <-> dater_b
     message: Message  # sent by dater_a in the match
@@ -71,7 +73,7 @@ async def _make_profile(session: AsyncSession, *, role: UserRole, gender: Gender
         phone_number=faker.numerify("+1##########"),
         date_of_birth=faker.date_of_birth(minimum_age=22, maximum_age=40),
         gender=gender,
-        role=role,
+        state=role,
     )
     session.add(profile)
     await session.flush()
@@ -89,7 +91,7 @@ async def _make_dating_profile(session: AsyncSession, *, user: Profile) -> Datin
         interests=[Interest.TRAVEL, Interest.FOOD, Interest.MUSIC],
         city=City.BOSTON,
         is_active=True,
-        dating_status=DatingStatus.OPEN,
+        state=DatingStatus.OPEN,
     )
     session.add(dp)
     await session.flush()
@@ -135,15 +137,15 @@ async def build_domain_graph(session: AsyncSession) -> DomainGraph:
         user_id=dater_a.id,
         phone_number=winger.phone_number or faker.numerify("+1##########"),
         winger_id=winger.id,
-        wingperson_status=WingpersonStatus.ACTIVE,
+        state=WingpersonStatus.ACTIVE,
     )
     session.add(contact)
 
-    # ── Winger-suggested card for dater_a (pending: decision IS NULL) ─────────
+    # ── Winger-suggested card for dater_a (PENDING — not yet acted on) ────────
     suggestion = Decision(
         actor_id=dater_a.id,
         recipient_id=dater_b.id,
-        decision=None,
+        state=DecisionState.PENDING,
         suggested_by=winger.id,
         note=faker.sentence(nb_words=8),
     )
@@ -154,7 +156,7 @@ async def build_domain_graph(session: AsyncSession) -> DomainGraph:
     decision = Decision(
         actor_id=dater_b.id,
         recipient_id=dater_a.id,
-        decision=DecisionType.APPROVED,
+        state=DecisionState.APPROVED,
         suggested_by=None,
         note=None,
     )
@@ -185,6 +187,7 @@ async def build_domain_graph(session: AsyncSession) -> DomainGraph:
         suggester_id=None,  # self-uploaded
         media_id=approved_media.id,
         display_order=0,
+        state=PhotoApprovalState.APPROVED,
         approved_at=datetime.now(tz=UTC),
     )
     # Winger-suggested, still pending approval.
@@ -194,7 +197,7 @@ async def build_domain_graph(session: AsyncSession) -> DomainGraph:
         suggester_id=winger.id,
         media_id=pending_media.id,
         display_order=1,
-        approved_at=None,
+        state=PhotoApprovalState.PENDING,
     )
     session.add_all([approved_photo, pending_photo])
 
@@ -215,8 +218,7 @@ async def build_domain_graph(session: AsyncSession) -> DomainGraph:
         profile_owner_id=dater_a.id,
         profile_prompt_id=profile_prompt.id,
         message=faker.sentence(nb_words=7),
-        is_approved=False,
-        is_rejected=False,
+        state=ApprovalState.PENDING,
     )
     session.add(prompt_response)
     await session.flush()

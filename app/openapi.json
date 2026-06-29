@@ -448,10 +448,22 @@
                     "$ref": "#/components/schemas/UpdateProfileAction"
                   },
                   {
+                    "$ref": "#/components/schemas/SwitchToWingerAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SwitchToDaterAction"
+                  },
+                  {
                     "$ref": "#/components/schemas/CreateDatingProfileAction"
                   },
                   {
                     "$ref": "#/components/schemas/UpdateDatingProfileAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PauseDatingAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ResumeDatingAction"
                   },
                   {
                     "$ref": "#/components/schemas/CreatePhotoAction"
@@ -681,10 +693,22 @@
                     "$ref": "#/components/schemas/UpdateProfileAction"
                   },
                   {
+                    "$ref": "#/components/schemas/SwitchToWingerAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SwitchToDaterAction"
+                  },
+                  {
                     "$ref": "#/components/schemas/CreateDatingProfileAction"
                   },
                   {
                     "$ref": "#/components/schemas/UpdateDatingProfileAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PauseDatingAction"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ResumeDatingAction"
                   },
                   {
                     "$ref": "#/components/schemas/CreatePhotoAction"
@@ -2434,7 +2458,7 @@
       },
       "DatingStatus": {
         "type": "string",
-        "enum": ["open", "break", "winging"],
+        "enum": ["open", "break"],
         "title": "DatingStatus"
       },
       "DeclineForDaterAction": {
@@ -3316,6 +3340,20 @@
         "required": ["action", "data"],
         "title": "PassAction"
       },
+      "PauseDatingAction": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmptyActionData"
+          },
+          "action": {
+            "type": "string",
+            "const": "dating_profile_actions__pause"
+          }
+        },
+        "type": "object",
+        "required": ["action", "data"],
+        "title": "PauseDatingAction"
+      },
       "Photo": {
         "properties": {
           "id": {
@@ -3941,6 +3979,20 @@
         "required": ["reason"],
         "title": "ReportActionData"
       },
+      "ResumeDatingAction": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmptyActionData"
+          },
+          "action": {
+            "type": "string",
+            "const": "dating_profile_actions__resume"
+          }
+        },
+        "type": "object",
+        "required": ["action", "data"],
+        "title": "ResumeDatingAction"
+      },
       "SendMessageAction": {
         "properties": {
           "data": {
@@ -4189,6 +4241,34 @@
         ],
         "title": "SwipeProfile"
       },
+      "SwitchToDaterAction": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmptyActionData"
+          },
+          "action": {
+            "type": "string",
+            "const": "profile_actions__switch_to_dater"
+          }
+        },
+        "type": "object",
+        "required": ["action", "data"],
+        "title": "SwitchToDaterAction"
+      },
+      "SwitchToWingerAction": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/EmptyActionData"
+          },
+          "action": {
+            "type": "string",
+            "const": "profile_actions__switch_to_winger"
+          }
+        },
+        "type": "object",
+        "required": ["action", "data"],
+        "title": "SwitchToWingerAction"
+      },
       "UpdateDatingProfileAction": {
         "properties": {
           "data": {
@@ -4276,13 +4356,6 @@
               }
             ]
           },
-          "datingStatus": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/DatingStatus"
-              }
-            ]
-          },
           "isActive": {
             "oneOf": [
               {
@@ -4345,13 +4418,6 @@
               },
               {
                 "type": "null"
-              }
-            ]
-          },
-          "role": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/UserRole"
               }
             ]
           },

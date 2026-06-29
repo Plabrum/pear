@@ -19,6 +19,7 @@ from app.domain.profiles.schemas import (
     PublicProfilePhoto,
     PublicProfilePrompt,
 )
+from app.domain.prompts.enums import ApprovalState
 from app.domain.prompts.models import ProfilePrompt, PromptResponse
 from app.platform.actions.base import ActionGroup
 from app.platform.actions.deps import ActionDeps
@@ -50,7 +51,7 @@ def row_to_profile(row: ProfileModel, url_by_media: UrlByMedia, group: ActionGro
         phoneNumber=row.phone_number,
         dateOfBirth=_iso(row.date_of_birth),
         gender=row.gender,
-        role=row.role,
+        role=row.state,
         pushToken=row.push_token,
     )
     dto.actions = actions_for(group, deps, row)
@@ -92,7 +93,7 @@ def _prompt_to_own(
         response_dto = OwnPromptResponse(
             id=response.id,
             message=response.message,
-            isApproved=response.is_approved,
+            isApproved=response.state is ApprovalState.APPROVED,
             userId=response.user_id,
             createdAt=_iso(response.created_at) or "",
             author=(
@@ -184,7 +185,7 @@ def dating_profile_to_own(
         religiousPreference=base.religious_preference,
         interests=list(base.interests),
         isActive=base.is_active,
-        datingStatus=base.dating_status,
+        datingStatus=base.state,
         createdAt=_iso(base.created_at) or "",
         updatedAt=_iso(base.updated_at) or "",
         photos=mapped_photos,

@@ -3,7 +3,7 @@ import { toast } from 'sonner-native';
 
 import { View, Text, SafeAreaView } from '@/lib/tw';
 import type { Enums } from '@/types/database';
-import { updateDatingProfile } from '@/lib/api/actions';
+import { resumeDating } from '@/lib/api/actions';
 import { LargeHeader } from '@/components/ui/LargeHeader';
 import { Sprout } from '@/components/ui/Sprout';
 
@@ -12,6 +12,8 @@ export function DiscoverPausedScreen({
   datingProfileId,
   onResume,
 }: {
+  // "winging" is no longer a dating status (it's the profile role) — the only
+  // paused dating status is `break`.
   status: Exclude<Enums<'dating_status'>, 'open'>;
   datingProfileId: string;
   onResume: () => void;
@@ -21,25 +23,9 @@ export function DiscoverPausedScreen({
     formState: { isSubmitting },
   } = useForm();
 
-  if (status === 'winging') {
-    return (
-      <SafeAreaView className="flex-1 bg-background">
-        <LargeHeader title="Discover" />
-        <View className="flex-1 justify-center items-center p-6">
-          <Text className="text-2xl font-bold font-serif text-foreground text-center">
-            Nothing to see here...
-          </Text>
-          <Text className="text-sm text-foreground-muted text-center mt-2 leading-[22px]">
-            you{"'"}re just winging!
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   async function resume() {
     try {
-      await updateDatingProfile(datingProfileId, { datingStatus: 'open' });
+      await resumeDating(datingProfileId);
     } catch {
       toast.error('Something went wrong. Please try again.');
       return;

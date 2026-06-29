@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.dating_profiles.actions import Like
-from app.domain.decisions.enums import DecisionType
+from app.domain.decisions.enums import DecisionState
 from app.domain.decisions.models import Decision
 from app.domain.profiles.models import Profile
 from app.platform.actions.base import EmptyActionData
@@ -290,7 +290,7 @@ async def test_match_action_fires_push(graph: DomainGraph, db_session: AsyncSess
         Decision(
             actor_id=graph.dater_c.id,
             recipient_id=graph.dater_a.id,
-            decision=DecisionType.APPROVED,
+            state=DecisionState.APPROVED,
         )
     )
     await db_session.flush()

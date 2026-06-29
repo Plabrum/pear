@@ -10,7 +10,7 @@ import {
   getGetApiProfilesMeQueryKey,
   getGetApiDatingProfilesMeQueryKey,
 } from '@/lib/api/generated/profiles/profiles';
-import { updateDatingProfile } from '@/lib/api/actions';
+import { pauseDating, resumeDating, switchToWinger } from '@/lib/api/actions';
 
 import { Pill } from '@/components/ui/Pill';
 import { Sprout } from '@/components/ui/Sprout';
@@ -47,10 +47,22 @@ export function AboutMeTab({ form, data }: Props) {
   const datingStatus = form.watch('datingStatus');
 
   const handleStatus = async (status: DatingStatus) => {
+    if (status === 'winging') {
+      // "Just winging" is now a role switch (the dating profile is kept but hidden).
+      try {
+        await switchToWinger(data.userId);
+        queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
+      } catch {
+        toast.error('Could not update status. Please try again.');
+      }
+      return;
+    }
+    // `status` is narrowed to 'open' | 'break' here — route through the transitions.
     const prev = form.getValues('datingStatus');
     form.setValue('datingStatus', status);
     try {
-      await updateDatingProfile(data.id, { datingStatus: status });
+      await (status === 'break' ? pauseDating(data.id) : resumeDating(data.id));
       queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
     } catch {

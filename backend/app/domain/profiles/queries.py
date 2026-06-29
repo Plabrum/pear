@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.domain.dating_profiles.models import DatingProfile
+from app.domain.photos.enums import PhotoApprovalState
 from app.domain.photos.models import ProfilePhoto
 from app.domain.profiles.models import Profile
 from app.domain.profiles.transformers import PhotoBundle, PromptBundle, ResponseBundle
@@ -34,7 +35,7 @@ async def _fetch_photos(db: AsyncSession, dating_profile_id: Sqid, *, approved_o
         # Storage-RLS "approved-public read" intent: a PUBLIC viewer only ever sees
         # (and gets a presigned URL for) approved photos. The owner's own view
         # (approved_only=False) still shows pending photos in the editor.
-        stmt = stmt.where(ProfilePhoto.approved_at.is_not(None))
+        stmt = stmt.where(ProfilePhoto.state == PhotoApprovalState.APPROVED)
     rows = (await db.execute(stmt)).all()
     return [(photo, name) for photo, name in rows]
 

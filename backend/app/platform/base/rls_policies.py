@@ -116,7 +116,7 @@ _PROFILE_PHOTOS = [
             SELECT 1 FROM public.dating_profiles dp
             WHERE dp.id = profile_photos.dating_profile_id
               AND dp.is_active = true
-              AND profile_photos.approved_at IS NOT NULL
+              AND profile_photos.state = 'APPROVED'
           )
         )
         """,
@@ -286,7 +286,7 @@ _DECISIONS = [
               SELECT 1 FROM public.contacts c
               WHERE c.user_id = decisions.actor_id
                 AND c.winger_id = public.current_user_id()
-                AND c.wingperson_status = '{_ACTIVE}'
+                AND c.state = '{_ACTIVE}'
             )
           )
         ))
@@ -447,7 +447,7 @@ _MEDIA = [
               AND (
                 dp.user_id = public.current_user_id()
                 OR pp.suggester_id = public.current_user_id()
-                OR (dp.is_active = true AND pp.approved_at IS NOT NULL)
+                OR (dp.is_active = true AND pp.state = 'APPROVED')
               )
           )
           OR EXISTS (

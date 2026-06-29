@@ -12,15 +12,15 @@ from app.domain.dating_profiles.schemas import (
     ReportActionData,
     SuggestActionData,
 )
-from app.domain.decisions.enums import DecisionType
+from app.domain.decisions.enums import DecisionState
 from app.domain.decisions.queries import (
+    apply_dater_decision,
     both_sides_approved,
     dater_push_and_winger_name,
     find_mutual_match,
     insert_wing_suggestion,
-    upsert_direct_decision,
 )
-from app.domain.reports.queries import insert_report, upsert_decline_decision
+from app.domain.reports.queries import insert_report
 from app.platform.actions.base import (
     BaseObjectAction,
     EmptyActionData,
@@ -103,9 +103,9 @@ class Like(BaseObjectAction[DatingProfile, EmptyActionData]):
     ) -> ActionExecutionResponse:
         actor_id = user.id
         recipient_id = obj.user_id
-        # Upsert the actor's OWN decision under their RLS scope (lands on a winger's
-        # pending row when one exists, preserving `suggested_by`).
-        await upsert_direct_decision(transaction, actor_id, recipient_id, DecisionType.APPROVED)
+        # Apply the actor's OWN decision under their RLS scope (transitions a winger's
+        # pending row when one exists, preserving `suggested_by`; else creates it).
+        await apply_dater_decision(transaction, deps.state_machine_service, user, recipient_id, DecisionState.APPROVED)
 
         # Detect mutual under the actor's OWN scope purely for the client overlay
         # signal; the match row is formed by the FORM_MATCH task (system mode),
@@ -159,7 +159,7 @@ class Pass(BaseObjectAction[DatingProfile, EmptyActionData]):
         user: User,
         deps: ActionDeps,
     ) -> ActionExecutionResponse:
-        await upsert_direct_decision(transaction, user.id, obj.user_id, DecisionType.DECLINED)
+        await apply_dater_decision(transaction, deps.state_machine_service, user, obj.user_id, DecisionState.DECLINED)
         return ActionExecutionResponse(
             message="Passed",
             invalidate_queries=["/decisions", "/winger-tabs", "/dating-profiles/me"],
@@ -218,7 +218,7 @@ class Suggest(BaseObjectAction[DatingProfile, SuggestActionData]):
             recipient_id,
             winger_id,
             data.note,
-            None,
+            DecisionState.PENDING,
         )
 
         # Notify only on a genuinely new suggestion — a no-op conflict (the pair was
@@ -277,7 +277,7 @@ class DeclineForDater(BaseObjectAction[DatingProfile, DeclineForDaterData]):
             recipient_id,
             winger_id,
             None,
-            DecisionType.DECLINED,
+            DecisionState.DECLINED,
         )
 
         return ActionExecutionResponse(
@@ -319,7 +319,9 @@ class Report(BaseObjectAction[DatingProfile, ReportActionData]):
         reporter_id = user.id
         reported_id = obj.user_id
         await insert_report(transaction, reporter_id, reported_id, data.reason)
-        await upsert_decline_decision(transaction, reporter_id, reported_id)
+        # Block: ensure a DECLINED decision exists so the reported profile leaves the
+        # reporter's queue — create it, or transition any prior like/pending row.
+        await apply_dater_decision(transaction, deps.state_machine_service, user, reported_id, DecisionState.DECLINED)
         return ActionExecutionResponse(
             message="Report filed",
             invalidate_queries=[

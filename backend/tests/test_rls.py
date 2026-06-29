@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.contacts.enums import WingpersonStatus
 from app.domain.contacts.models import Contact
 from app.domain.dating_profiles.models import DatingProfile
-from app.domain.decisions.enums import DecisionType
+from app.domain.decisions.enums import DecisionState
 from app.domain.decisions.models import Decision
 from app.domain.matches.models import Match
 from app.domain.messages.models import Message
@@ -152,7 +152,7 @@ async def test_winger_can_insert_decision_for_their_dater(graph: DomainGraph, ac
             Decision(
                 actor_id=graph.dater_a.id,
                 recipient_id=graph.dater_c.id,
-                decision=None,
+                state=DecisionState.PENDING,
                 suggested_by=graph.winger.id,
             )
         )
@@ -173,7 +173,7 @@ async def test_winger_cannot_insert_decision_for_unrelated_dater(graph: DomainGr
                 "id": fake_id(),
                 "actor_id": graph.dater_c.id,
                 "recipient_id": graph.dater_b.id,
-                "decision": None,
+                "state": DecisionState.PENDING.name,
                 "suggested_by": graph.winger.id,
             },
         )
@@ -194,7 +194,7 @@ async def test_winger_cannot_impersonate_dater_decision(graph: DomainGraph, acti
                 "id": fake_id(),
                 "actor_id": graph.dater_a.id,
                 "recipient_id": graph.dater_c.id,
-                "decision": DecisionType.APPROVED.name,  # TextEnum stores .name
+                "state": DecisionState.APPROVED.name,  # TextEnum stores .name
                 "suggested_by": None,
             },
         )
@@ -398,7 +398,7 @@ async def test_stranger_cannot_write_to_unrelated_profile(graph: DomainGraph, ac
                 "user_id": graph.dater_a.id,  # not the stranger -> WITH CHECK fails
                 "phone_number": "+15555550000",
                 "winger_id": None,
-                "wingperson_status": WingpersonStatus.INVITED.name,  # TextEnum stores .name
+                "state": WingpersonStatus.INVITED.name,  # TextEnum stores .name
             },
         )
 

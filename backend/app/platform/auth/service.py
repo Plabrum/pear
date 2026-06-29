@@ -130,4 +130,4 @@ class AuthService:
 
     @staticmethod
     def profile_role_value(profile: Profile) -> str | None:
-        return profile.role.value if isinstance(profile.role, UserRole) else None
+        return profile.state.value if isinstance(profile.state, UserRole) else None

@@ -7,7 +7,7 @@ import DateInput from '@/components/ui/DateInput';
 import { createForm, RootError, useFormSubmit } from '@/lib/forms';
 import { GENDERS } from '@/constants/enums';
 import { colors } from '@/constants/theme';
-import { updateMyProfile, createDatingProfile } from '@/lib/api/actions';
+import { updateMyProfile, createDatingProfile, switchToWinger } from '@/lib/api/actions';
 import { useAuth } from '@/context/auth';
 import type { Database } from '@/types/database';
 import { ChipRow, MonoLabel, StepHeader } from '@/components/onboarding/chrome';
@@ -47,9 +47,10 @@ export function BasicsStep({
           dateOfBirth: v.dateOfBirth.toISOString().split('T')[0],
           phoneNumber: defaultPhoneNumber.trim() || null,
           gender: v.gender,
-          role,
         });
         if (role !== 'dater') {
+          // Role starts at DATER; a winger flips it through the transition action.
+          await switchToWinger(userId);
           onComplete(null);
           return;
         }

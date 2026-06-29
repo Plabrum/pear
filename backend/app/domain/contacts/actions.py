@@ -67,7 +67,7 @@ class InviteWingperson(BaseTopLevelAction[InviteWingpersonData]):
             user_id=user.id,
             phone_number=data.phoneNumber,
             winger_id=winger_id,
-            wingperson_status=WingpersonStatus.INVITED,
+            state=WingpersonStatus.INVITED,
         )
         transaction.add(contact)
         await transaction.flush()
@@ -101,9 +101,7 @@ class AcceptInvite(BaseObjectAction[Contact, EmptyActionData]):
     @classmethod
     def is_available(cls, obj: Contact, user: User, deps: ActionDeps) -> bool:
         # Only the linked winger may accept, and only while still invited.
-        return (
-            obj.winger_id == user.id and user.role is Role.WINGER and obj.wingperson_status == WingpersonStatus.INVITED
-        )
+        return obj.winger_id == user.id and user.role is Role.WINGER and obj.state == WingpersonStatus.INVITED
 
     @classmethod
     async def execute(
@@ -139,9 +137,7 @@ class DeclineInvite(BaseObjectAction[Contact, EmptyActionData]):
     @classmethod
     def is_available(cls, obj: Contact, user: User, deps: ActionDeps) -> bool:
         # Only the linked winger may decline, and only while still invited.
-        return (
-            obj.winger_id == user.id and user.role is Role.WINGER and obj.wingperson_status == WingpersonStatus.INVITED
-        )
+        return obj.winger_id == user.id and user.role is Role.WINGER and obj.state == WingpersonStatus.INVITED
 
     @classmethod
     async def execute(
@@ -182,7 +178,7 @@ class RemoveWingperson(BaseObjectAction[Contact, EmptyActionData]):
         return (
             obj.user_id == user.id
             and user.role is Role.DATER
-            and obj.wingperson_status in (WingpersonStatus.INVITED, WingpersonStatus.ACTIVE)
+            and obj.state in (WingpersonStatus.INVITED, WingpersonStatus.ACTIVE)
         )
 
     @classmethod
