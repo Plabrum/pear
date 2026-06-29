@@ -2083,6 +2083,11 @@
         "required": ["identityToken"],
         "title": "AppleIn"
       },
+      "ApprovalState": {
+        "type": "string",
+        "enum": ["pending", "approved", "rejected"],
+        "title": "ApprovalState"
+      },
       "ApprovePhotoAction": {
         "properties": {
           "data": {
@@ -3208,15 +3213,8 @@
           "displayOrder": {
             "type": "integer"
           },
-          "approvedAt": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "status": {
+            "$ref": "#/components/schemas/PhotoApprovalState"
           },
           "suggesterId": {
             "oneOf": [
@@ -3248,7 +3246,7 @@
           }
         },
         "type": "object",
-        "required": ["approvedAt", "displayOrder", "id", "storageUrl", "suggester", "suggesterId"],
+        "required": ["displayOrder", "id", "status", "storageUrl", "suggester", "suggesterId"],
         "title": "OwnProfilePhoto"
       },
       "OwnProfilePrompt": {
@@ -3294,8 +3292,8 @@
           "message": {
             "type": "string"
           },
-          "isApproved": {
-            "type": "boolean"
+          "status": {
+            "$ref": "#/components/schemas/ApprovalState"
           },
           "userId": {
             "type": "string",
@@ -3323,7 +3321,7 @@
           }
         },
         "type": "object",
-        "required": ["author", "createdAt", "id", "isApproved", "message", "userId"],
+        "required": ["author", "createdAt", "id", "message", "status", "userId"],
         "title": "OwnPromptResponse"
       },
       "PassAction": {
@@ -3372,15 +3370,8 @@
           "displayOrder": {
             "type": "integer"
           },
-          "approvedAt": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "status": {
+            "$ref": "#/components/schemas/PhotoApprovalState"
           },
           "suggesterId": {
             "oneOf": [
@@ -3413,15 +3404,20 @@
         },
         "type": "object",
         "required": [
-          "approvedAt",
           "datingProfileId",
           "displayOrder",
           "id",
+          "status",
           "storageUrl",
           "suggester",
           "suggesterId"
         ],
         "title": "Photo"
+      },
+      "PhotoApprovalState": {
+        "type": "string",
+        "enum": ["pending", "approved", "rejected"],
+        "title": "PhotoApprovalState"
       },
       "PhotoSuggester": {
         "properties": {
@@ -3642,8 +3638,8 @@
           "message": {
             "type": "string"
           },
-          "isApproved": {
-            "type": "boolean"
+          "status": {
+            "$ref": "#/components/schemas/ApprovalState"
           },
           "userId": {
             "type": "string",
@@ -3671,15 +3667,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "author",
-          "createdAt",
-          "id",
-          "isApproved",
-          "message",
-          "profilePromptId",
-          "userId"
-        ],
+        "required": ["author", "createdAt", "id", "message", "profilePromptId", "status", "userId"],
         "title": "PromptResponse"
       },
       "PromptTemplate": {
@@ -3825,15 +3813,8 @@
           "displayOrder": {
             "type": "integer"
           },
-          "approvedAt": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "status": {
+            "$ref": "#/components/schemas/PhotoApprovalState"
           },
           "suggesterId": {
             "oneOf": [
@@ -3849,7 +3830,7 @@
           }
         },
         "type": "object",
-        "required": ["approvedAt", "displayOrder", "id", "storageUrl", "suggesterId"],
+        "required": ["displayOrder", "id", "status", "storageUrl", "suggesterId"],
         "title": "PublicProfilePhoto"
       },
       "PublicProfilePrompt": {

@@ -15,7 +15,7 @@ const tabBarBackground =
         <BlurView
           intensity={40}
           tint="light"
-          style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(251,248,241,0.7)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(251,248,241,0.7)' }]}
         />
       )
     : undefined;

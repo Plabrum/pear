@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { toast } from 'sonner-native';
 import { useForm } from 'react-hook-form';
@@ -148,13 +148,13 @@ function ProfileScreenInner() {
     defaultValues: datingProfile ?? undefined,
   });
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = async () => {
     const fresh = await getApiDatingProfilesMe();
     if (fresh) {
       form.reset(fresh);
       queryClient.setQueryData(getGetApiDatingProfilesMeQueryKey(), fresh);
     }
-  }, [queryClient, form]);
+  };
 
   // ── Role = winger (this includes a dater who switched to "just winging" — their
   //    dating profile is kept but hidden until they switch back) ────────────────

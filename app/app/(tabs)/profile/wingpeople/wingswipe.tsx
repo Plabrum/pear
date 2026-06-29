@@ -129,7 +129,7 @@ function WingCardEditorial({
             {card.firstPhoto != null && (
               <Image
                 source={{ uri: card.firstPhoto }}
-                style={StyleSheet.absoluteFillObject}
+                style={StyleSheet.absoluteFill}
                 resizeMode="cover"
               />
             )}

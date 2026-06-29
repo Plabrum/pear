@@ -91,7 +91,7 @@ export function MatchOverlay({
             backgroundColor: colors.muted,
           }}
         >
-          <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.muted }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.muted }]} />
         </View>
         <View
           style={{
@@ -108,11 +108,11 @@ export function MatchOverlay({
           {card.photos[0] ? (
             <Image
               source={{ uri: card.photos[0] }}
-              style={StyleSheet.absoluteFillObject}
+              style={StyleSheet.absoluteFill}
               contentFit="cover"
             />
           ) : (
-            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.muted }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.muted }]} />
           )}
         </View>
       </View>

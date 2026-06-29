@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 
 import { View } from '@/lib/tw';
 import {
@@ -96,16 +96,13 @@ export function LikesYouPool({
   };
   const { data: pool } = useGetApiDatingProfilesSwipeSuspense(params);
 
-  const fetchMore = useCallback<FetchMore>(
-    (pageSize, offset) =>
-      getApiDatingProfilesSwipe({
-        pageSize,
-        pageOffset: offset,
-        likesYouOnly: true,
-        ...(handPickedOnly && { wingerOnly: true }),
-      }),
-    [handPickedOnly]
-  );
+  const fetchMore: FetchMore = (pageSize, offset) =>
+    getApiDatingProfilesSwipe({
+      pageSize,
+      pageOffset: offset,
+      likesYouOnly: true,
+      ...(handPickedOnly && { wingerOnly: true }),
+    });
 
   return (
     <PoolView
@@ -134,15 +131,12 @@ export function DiscoverFeedPool({
   };
   const { data: pool } = useGetApiDatingProfilesSwipeSuspense(params);
 
-  const fetchMore = useCallback<FetchMore>(
-    (pageSize, offset) =>
-      getApiDatingProfilesSwipe({
-        pageSize,
-        pageOffset: offset,
-        ...(handPickedOnly && { wingerOnly: true }),
-      }),
-    [handPickedOnly]
-  );
+  const fetchMore: FetchMore = (pageSize, offset) =>
+    getApiDatingProfilesSwipe({
+      pageSize,
+      pageOffset: offset,
+      ...(handPickedOnly && { wingerOnly: true }),
+    });
 
   return (
     <PoolView

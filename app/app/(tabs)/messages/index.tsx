@@ -1,4 +1,3 @@
-import React, { useMemo } from 'react';
 import { FlatList, ScrollView as RNScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 
@@ -176,12 +175,8 @@ type ContentProps = {
 function MessagesContent({ userId, onlineIds }: ContentProps) {
   const { data: convos, refetch, isRefetching } = useGetApiConversationsSuspense();
 
-  const { sayHello, conversations } = useMemo(() => {
-    return {
-      sayHello: convos.filter((c) => c.lastMessage == null),
-      conversations: convos.filter((c) => c.lastMessage != null),
-    };
-  }, [convos]);
+  const sayHello = convos.filter((c) => c.lastMessage == null);
+  const conversations = convos.filter((c) => c.lastMessage != null);
 
   function openChat(convo: Conversation) {
     router.push({

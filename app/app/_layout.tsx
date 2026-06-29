@@ -1,7 +1,7 @@
 import '../global.css';
 import 'react-native-url-polyfill/auto';
 import 'react-native-reanimated';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Stack, Redirect, useSegments, type Href } from 'expo-router';

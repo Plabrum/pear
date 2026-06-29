@@ -32,8 +32,8 @@ export function PhotosTab({ form, data, onRefresh }: Props) {
   const { upload, isPending: uploading } = useUploadProfilePhoto();
 
   const photos = form.watch('photos');
-  const selfPhotos = photos.filter((p) => p.suggesterId === null && p.approvedAt !== null);
-  const pending = photos.filter((p) => p.suggesterId !== null && p.approvedAt === null);
+  const selfPhotos = photos.filter((p) => p.suggesterId === null && p.status === 'approved');
+  const pending = photos.filter((p) => p.suggesterId !== null && p.status === 'pending');
 
   // Photo writes flow through the executor, driven by each photo's server actions[]
   // (approve / reject / delete). `silent` keeps the quiet optimistic UX (form.setValue
@@ -47,10 +47,9 @@ export function PhotosTab({ form, data, onRefresh }: Props) {
     const action = photoAction(photoId, 'approve');
     if (!action) return;
     const prev = photos;
-    const now = new Date().toISOString();
     form.setValue(
       'photos',
-      photos.map((p) => (p.id === photoId ? { ...p, approvedAt: now } : p))
+      photos.map((p) => (p.id === photoId ? { ...p, status: 'approved' } : p))
     );
     await executor
       .executeAction(action, undefined, { objectId: photoId, silent: true })
@@ -112,7 +111,11 @@ export function PhotosTab({ form, data, onRefresh }: Props) {
   const handleAddPhoto = async () => {
     const uri = await pickAndResizePhoto();
     if (!uri) return;
-    const ok = await upload(data.id, uri, `${Date.now()}.jpg`, selfPhotos.length);
+    // The resized file's own basename is already unique (the manipulator writes
+    // to a fresh temp path), so derive the upload filename from it — no need for
+    // an impure `Date.now()` read.
+    const filename = uri.split('/').pop() ?? 'photo.jpg';
+    const ok = await upload(data.id, uri, filename, selfPhotos.length);
     if (ok) await onRefresh();
   };
 

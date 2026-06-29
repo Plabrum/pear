@@ -74,7 +74,7 @@ async def test_list_own_photos_ordered_with_suggester(graph: DomainGraph, db_ses
     assert [d.displayOrder for d in dtos] == [0, 1]
     approved, pending = dtos
 
-    assert approved.approvedAt is not None
+    assert approved.status is PhotoApprovalState.APPROVED
     assert approved.suggesterId is None
     assert approved.suggester is None
     # storageUrl is now the resolved (presigned) media URL, keyed by media_id.
@@ -83,7 +83,7 @@ async def test_list_own_photos_ordered_with_suggester(graph: DomainGraph, db_ses
     processed_key = graph.approved_media.processed_key
     assert processed_key is not None and processed_key in approved.storageUrl
 
-    assert pending.approvedAt is None
+    assert pending.status is PhotoApprovalState.PENDING
     assert pending.suggesterId == graph.winger.id
     assert pending.suggester is not None
     assert pending.suggester.chosenName == graph.winger.chosen_name

@@ -1,4 +1,4 @@
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { BlurView } from 'expo-blur';
 import { Platform, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,11 +62,11 @@ export function BottomTabBar({ state, descriptors, navigation, role = 'dater' }:
         <BlurView
           intensity={40}
           tint="light"
-          style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(251,248,241,0.7)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(251,248,241,0.7)' }]}
         />
       )}
       {Platform.OS !== 'ios' && (
-        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.white }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.white }]} />
       )}
       <View className="flex-row justify-around">
         {tabs.map((tab) => {

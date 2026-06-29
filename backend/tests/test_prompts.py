@@ -106,7 +106,7 @@ async def test_get_own_profile_prompts_bundle(graph: DomainGraph, db_session: As
     assert prompt.template.question  # joined template text present
     assert len(prompt.responses) == 1
     resp = prompt.responses[0]
-    assert resp.isApproved is False
+    assert resp.status is ApprovalState.PENDING
     assert resp.author is not None and resp.author.id == graph.winger.id
     assert resp.author.chosenName == graph.winger.chosen_name
 

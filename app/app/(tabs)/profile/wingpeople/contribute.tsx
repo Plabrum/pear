@@ -159,8 +159,8 @@ function ContributeContent() {
   const firstName = daterName.split(' ')[0] || daterName;
 
   const photos = data?.datingProfile?.photos ?? [];
-  const approvedPhotos = photos.filter((p) => p.approvedAt !== null);
-  const myPendingPhotos = photos.filter((p) => p.approvedAt === null && p.suggesterId === wingerId);
+  const approvedPhotos = photos.filter((p) => p.status === 'approved');
+  const myPendingPhotos = photos.filter((p) => p.status === 'pending' && p.suggesterId === wingerId);
 
   const handleSuggestPhoto = async () => {
     const uri = await pickAndResizePhoto();
@@ -242,7 +242,7 @@ function ContributeContent() {
               <PhotoRect uri={getPhotoUrl(photo.storageUrl)} ratio={3 / 4} blur />
               <View
                 style={{
-                  ...StyleSheet.absoluteFillObject,
+                  ...StyleSheet.absoluteFill,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}

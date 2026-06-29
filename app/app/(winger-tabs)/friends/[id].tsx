@@ -53,9 +53,9 @@ function FriendDetailContent() {
   const daterName = data?.chosenName ?? 'them';
   const firstName = daterName.split(' ')[0] || daterName;
 
-  const approvedPhotos = (data?.datingProfile?.photos ?? []).filter((p) => p.approvedAt !== null);
+  const approvedPhotos = (data?.datingProfile?.photos ?? []).filter((p) => p.status === 'approved');
   const myPendingPhotos = (data?.datingProfile?.photos ?? []).filter(
-    (p) => p.approvedAt === null && p.suggesterId === wingerId
+    (p) => p.status === 'pending' && p.suggesterId === wingerId
   );
 
   const handleSuggestPhoto = async () => {

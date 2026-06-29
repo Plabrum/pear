@@ -57,6 +57,9 @@ export function DiscoverCard({
 
   const finishSwipe = useCallback(
     (direction: 'like' | 'pass') => {
+      // reanimated shared values are mutated through `.value` by design; the
+      // React Compiler immutability rule can't model this and false-positives.
+      // eslint-disable-next-line react-hooks/immutability
       swipeX.value = withTiming(0, { duration: 0 });
       if (direction === 'like') onLike();
       else onPass();
@@ -67,10 +70,14 @@ export function DiscoverCard({
   const pan = Gesture.Pan()
     .activeOffsetX([-10, 10])
     .onUpdate((e) => {
+      // reanimated shared value mutation — intended API (see note above).
+      // eslint-disable-next-line react-hooks/immutability
       swipeX.value = e.translationX;
     })
     .onEnd((e) => {
       if (e.translationX > SWIPE_THRESHOLD) {
+        // reanimated shared value mutation — intended API (see note above).
+        // eslint-disable-next-line react-hooks/immutability
         swipeX.value = withTiming(SCREEN_WIDTH, { duration: 180 }, () => {
           runOnJS(finishSwipe)('like');
         });
@@ -146,17 +153,17 @@ export function DiscoverCard({
             {photos.length > 0 ? (
               <Image
                 source={{ uri: photos[photoIndex] }}
-                style={StyleSheet.absoluteFillObject}
+                style={StyleSheet.absoluteFill}
                 contentFit="cover"
                 transition={200}
               />
             ) : (
-              <View style={[StyleSheet.absoluteFillObject, { backgroundColor: colors.muted }]} />
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.muted }]} />
             )}
 
             {/* Tap zones for photo navigation — sit above photo, below stamps */}
             <View
-              style={[StyleSheet.absoluteFillObject, { flexDirection: 'row' }]}
+              style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}
               pointerEvents="box-none"
             >
               <Pressable

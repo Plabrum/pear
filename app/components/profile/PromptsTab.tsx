@@ -140,7 +140,7 @@ export function PromptsTab({ form, onRefresh }: Props) {
           ? {
               ...p,
               responses: p.responses.map((r) =>
-                r.id === responseId ? { ...r, isApproved: true } : r
+                r.id === responseId ? { ...r, status: 'approved' } : r
               ),
             }
           : p
@@ -204,8 +204,8 @@ export function PromptsTab({ form, onRefresh }: Props) {
       ) : null}
 
       {prompts.map((prompt) => {
-        const pendingR = prompt.responses.filter((r) => !r.isApproved);
-        const approvedR = prompt.responses.filter((r) => r.isApproved);
+        const pendingR = prompt.responses.filter((r) => r.status !== 'approved');
+        const approvedR = prompt.responses.filter((r) => r.status === 'approved');
         const isExpanded = expanded.has(prompt.id);
 
         return (

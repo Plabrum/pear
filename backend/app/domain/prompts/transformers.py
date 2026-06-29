@@ -52,7 +52,7 @@ def row_to_prompt_response(
         id=response.id,
         profilePromptId=response.profile_prompt_id,
         message=response.message,
-        isApproved=response.state is ApprovalState.APPROVED,
+        status=response.state,
         userId=response.user_id,
         createdAt=_iso(response.created_at),
         author=(
