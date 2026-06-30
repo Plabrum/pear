@@ -209,7 +209,7 @@ class CreateDatingProfile(BaseTopLevelAction[CreateDatingProfileData]):
         user: User,
         deps: ActionDeps,
     ) -> ActionExecutionResponse:
-        existing = await fetch_dating_profile_base(transaction, user.id)
+        existing = await fetch_dating_profile_base(transaction, user.id, viewer_id=user.id)
         if existing is not None:
             raise DatingProfileAlreadyExistsError()
 

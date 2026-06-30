@@ -2,10 +2,19 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.base.models import BaseDBModel
+from app.platform.base.rls import Owner, RLSScopedMixin, ViaMatch
 from app.utils.sqids import Sqid, SqidType
 
 
-class Message(BaseDBModel):
+# Read only within a match you participate in. Writes are sender-owned (INSERT/UPDATE);
+# match participation on send is enforced by the SendMessage action (is_available).
+class Message(
+    BaseDBModel,
+    RLSScopedMixin(
+        read=ViaMatch("match_id"),
+        edit={"INSERT": Owner("sender_id"), "UPDATE": Owner("sender_id")},
+    ),
+):
     __tablename__ = "messages"
 
     # SQL: not null references matches(id) on delete cascade

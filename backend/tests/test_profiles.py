@@ -186,7 +186,7 @@ async def test_get_own_dating_profile_returns_none_when_absent(db_session: Async
 
 
 async def test_get_public_profile(graph: DomainGraph, db_session: AsyncSession) -> None:
-    bundle = await fetch_public_profile(db_session, graph.dater_b.id)
+    bundle = await fetch_public_profile(db_session, graph.dater_b.id, graph.dater_a.id)
     assert bundle is not None
     profile, base, photos, prompts = bundle
     url_by_media = await MediaService(db_session, local_media()).resolve_urls(public_media_ids(profile, photos))
@@ -209,13 +209,13 @@ async def test_get_public_profile(graph: DomainGraph, db_session: AsyncSession) 
 
 
 async def test_get_public_profile_missing_returns_none(db_session: AsyncSession) -> None:
-    assert await fetch_public_profile(db_session, fake_id()) is None
+    assert await fetch_public_profile(db_session, fake_id(), fake_id()) is None
 
 
 async def test_public_profile_only_serves_approved_photos(graph: DomainGraph, db_session: AsyncSession) -> None:
     # dater_a has 1 approved + 1 pending photo; a public read drops the pending one,
     # so only the approved photo's media id resolves to a URL.
-    bundle = await fetch_public_profile(db_session, graph.dater_a.id)
+    bundle = await fetch_public_profile(db_session, graph.dater_a.id, graph.dater_b.id)
     assert bundle is not None
     profile, base, photos, prompts = bundle
 
@@ -237,6 +237,33 @@ async def test_public_profile_only_serves_approved_photos(graph: DomainGraph, db
     assert len(dto.datingProfile.photos) == 1
     assert dto.datingProfile.photos[0].status is PhotoApprovalState.APPROVED
     assert dto.datingProfile.photos[0].storageUrl.startswith("http")
+
+
+async def test_public_profile_of_inactive_other_user_has_no_dating_content(
+    graph: DomainGraph, db_session: AsyncSession
+) -> None:
+    """An inactive other user's public profile returns the base profile but NO dating
+    content — the real floor now that RLS on dating_profiles is coarsened.
+
+    `fetch_dating_profile_base` gates on `is_active OR user_id == viewer_id`, so a
+    *different* viewer (dater_b) sees dater_a's identity row but a `None` dating
+    profile (and therefore no photos / prompts) once dater_a goes inactive.
+    """
+    graph.dating_profile_a.is_active = False
+    await db_session.flush()
+
+    bundle = await fetch_public_profile(db_session, graph.dater_a.id, graph.dater_b.id)
+    assert bundle is not None
+    profile, base, photos, prompts = bundle
+    assert profile.id == graph.dater_a.id  # identity row still returned
+    assert base is None  # ...but no dating profile for an inactive other user
+    assert photos == []
+    assert prompts == []
+
+    # The owner themselves still sees their own inactive profile (viewer == user).
+    own = await fetch_public_profile(db_session, graph.dater_a.id, graph.dater_a.id)
+    assert own is not None
+    assert own[1] is not None
 
 
 async def test_avatar_media_id_resolves_to_url_on_own_profile(graph: DomainGraph, db_session: AsyncSession) -> None:
@@ -331,7 +358,7 @@ async def test_update_dating_profile_mutates_row(graph: DomainGraph, db_session:
     result = await UpdateDatingProfile.execute(dp, data, db_session, deps.user, deps)
 
     assert result.message == "Dating profile updated"
-    base = await fetch_dating_profile_base(db_session, graph.dater_a.id)
+    base = await fetch_dating_profile_base(db_session, graph.dater_a.id, viewer_id=graph.dater_a.id)
     assert base is not None
     assert base.bio == "Updated bio"
     assert base.interests == [Interest.ART, Interest.MUSIC]
@@ -356,7 +383,7 @@ async def test_create_dating_profile_inserts(graph: DomainGraph, db_session: Asy
     result = await CreateDatingProfile.execute(data, db_session, deps.user, deps)
     assert result.created_id is not None
 
-    base = await fetch_dating_profile_base(db_session, new_profile.id)
+    base = await fetch_dating_profile_base(db_session, new_profile.id, viewer_id=new_profile.id)
     assert base is not None
     assert base.id == result.created_id
     assert base.city == City.NEW_YORK

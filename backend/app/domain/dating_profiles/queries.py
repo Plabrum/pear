@@ -82,6 +82,23 @@ def photos_array_expr() -> ColumnElement[Any]:
 # ── Shared preference filter ──────────────────────────────────────────────────
 
 
+def candidate_wants_viewer_gender(viewer_user_id: Sqid) -> ColumnElement[bool]:
+    """Reciprocal gender filter: the candidate's own `interested_gender` must include
+    the viewer's gender (empty array = "any").
+
+    Pairs with the forward "viewer wants candidate's gender" check so matching is
+    **bidirectional** — a candidate only surfaces when each side is open to the other's
+    gender. `DatingProfile` is the candidate row (the main query entity); the viewer's
+    gender is read via a non-correlated scalar subquery on an aliased `profiles`.
+    """
+    vp = aliased(Profile)
+    viewer_gender = select(vp.gender).where(vp.id == viewer_user_id).scalar_subquery()
+    return or_(
+        func.cardinality(DatingProfile.interested_gender) == 0,
+        viewer_gender == func.any(DatingProfile.interested_gender),
+    )
+
+
 def build_preference_filters(
     viewer_dp: Any,
     *,
@@ -96,9 +113,11 @@ def build_preference_filters(
     `decided_actor_id` is the actor whose prior non-null decisions exclude a
     candidate (the viewer in the dater context, the dater in the winger context).
 
-    Filters: active + `open` candidate, same city, the interested-gender match
-    (empty array = "any"), age within `[ageFrom, ageTo]`, religion preference, and
-    "candidate not already decided on".
+    Filters: active + `open` candidate, same city, the **bidirectional** interested-
+    gender match (each side open to the other's gender; empty array = "any"), age
+    within `[ageFrom, ageTo]`, religion preference, and "candidate not already
+    decided on". `decided_actor_id` doubles as the viewer's user id — it owns
+    `viewer_dp` in both the dater and winger contexts.
     """
     age = age_expr()
     filters: list[ColumnElement[bool]] = [
@@ -108,10 +127,13 @@ def build_preference_filters(
         # "winging" now lives on the profile role, not a `dating_status` value.
         Profile.state != UserRole.WINGER,
         DatingProfile.city == viewer_dp.city,
+        # Forward: viewer is open to the candidate's gender.
         or_(
             func.cardinality(viewer_dp.interested_gender) == 0,
             Profile.gender == func.any(viewer_dp.interested_gender),
         ),
+        # Reverse: candidate is open to the viewer's gender.
+        candidate_wants_viewer_gender(decided_actor_id),
         age >= viewer_dp.age_from,
         or_(viewer_dp.age_to.is_(None), age <= viewer_dp.age_to),
         or_(
@@ -399,10 +421,13 @@ def _build_likes_you_filters(
         # A winging candidate (role == WINGER) is excluded from the likes-you pool too.
         Profile.state != UserRole.WINGER,
         DatingProfile.city == vdp.city,
+        # Forward: viewer is open to the liker's gender.
         or_(
             func.cardinality(vdp.interested_gender) == 0,
             Profile.gender == func.any(vdp.interested_gender),
         ),
+        # Reverse: liker is open to the viewer's gender.
+        candidate_wants_viewer_gender(viewer_id),
         age >= vdp.age_from,
         or_(vdp.age_to.is_(None), age <= vdp.age_to),
         or_(

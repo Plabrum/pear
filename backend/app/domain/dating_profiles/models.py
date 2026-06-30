@@ -4,6 +4,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.dating_profiles.enums import City, DatingStatus, Interest, Religion
 from app.domain.profiles.enums import Gender
+from app.platform.base.rls import Authenticated, Owner, RLSScopedMixin
 from app.platform.state_machine.models import StateMachineMixin
 from app.utils.sqids import Sqid, SqidType
 from app.utils.textenum import TextEnum
@@ -11,6 +12,10 @@ from app.utils.textenum import TextEnum
 
 class DatingProfile(
     StateMachineMixin(state_enum=DatingStatus, initial_state=DatingStatus.OPEN),
+    # Read floor coarsened to "any authenticated actor"; business visibility
+    # (is_active) is enforced in the app query layer (profiles.queries). Writes stay
+    # owner-only.
+    RLSScopedMixin(read=Authenticated, edit=Owner("user_id")),
 ):
     __tablename__ = "dating_profiles"
 

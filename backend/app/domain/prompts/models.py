@@ -3,19 +3,21 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.prompts.enums import ApprovalState
 from app.platform.base.models import BaseDBModel
-from app.platform.base.rls_mixins import UserScopedMixin
+from app.platform.base.rls import Authenticated, Owner, RLSScopedMixin, System
 from app.platform.state_machine.models import StateMachineMixin
 from app.utils.sqids import Sqid, SqidType
 
 
-class PromptTemplate(BaseDBModel):
+class PromptTemplate(BaseDBModel, RLSScopedMixin(read=Authenticated, edit=System)):
     __tablename__ = "prompt_templates"
 
     # question text not null
     question: Mapped[str] = mapped_column(sa.Text, nullable=False)
 
 
-class ProfilePrompt(BaseDBModel, UserScopedMixin, user_id_column="owner_id"):
+# Read floor coarsened to "any authenticated actor" (discover/matches render other
+# daters' prompts); business visibility lives in the app query layer. Writes owner-only.
+class ProfilePrompt(BaseDBModel, RLSScopedMixin(read=Authenticated, edit=Owner("owner_id"))):
     __tablename__ = "profile_prompts"
 
     # dating_profile_id not null references dating_profiles(id) on delete cascade
@@ -51,6 +53,12 @@ class ProfilePrompt(BaseDBModel, UserScopedMixin, user_id_column="owner_id"):
 
 class PromptResponse(
     StateMachineMixin(state_enum=ApprovalState, initial_state=ApprovalState.PENDING),
+    # Party-scoped (NOT coarsened): visible to the author or the responded-to
+    # profile's owner; author inserts, only the profile owner updates (approval).
+    RLSScopedMixin(
+        read=Owner("user_id") | Owner("profile_owner_id"),
+        edit={"INSERT": Owner("user_id"), "UPDATE": Owner("profile_owner_id")},
+    ),
 ):
     __tablename__ = "prompt_responses"
 

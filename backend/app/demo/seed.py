@@ -15,6 +15,7 @@ import random
 import sys
 from pathlib import Path
 
+from faker import Faker
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,7 @@ from app.platform.auth.enums import AuthProvider
 from app.platform.auth.models import AuthIdentity
 
 logger = logging.getLogger(__name__)
+_fake = Faker()
 
 # Make tests/factories importable when run as a script (mirrors how the test
 # suite imports them); the factories are the single definition of a valid row.
@@ -73,9 +75,32 @@ def _random_gender() -> Gender:
     return random.choices([Gender.MALE, Gender.FEMALE, Gender.NON_BINARY], weights=[47, 47, 6])[0]
 
 
-def _portrait_url(index: int) -> str:
-    """A deterministic i.pravatar.cc portrait. 70 curated faces (no gender control)."""
-    return f"https://i.pravatar.cc/500?img={index % 70 + 1}"
+def _first_name(gender: Gender) -> str:
+    """A gender-matched first name, so the name reads consistently with the face."""
+    match gender:
+        case Gender.MALE:
+            return _fake.first_name_male()
+        case Gender.FEMALE:
+            return _fake.first_name_female()
+        case Gender.NON_BINARY:
+            return _fake.first_name_nonbinary()
+
+
+def _portrait_url(gender: Gender, index: int) -> str:
+    """A deterministic, gender-matched portrait.
+
+    randomuser.me serves 0–99 portraits per `men`/`women` pool — unlike pravatar these
+    are split by presented gender, so the face matches the profile's gender. Non-binary
+    profiles alternate pools deterministically by index.
+    """
+    match gender:
+        case Gender.MALE:
+            pool = "men"
+        case Gender.FEMALE:
+            pool = "women"
+        case Gender.NON_BINARY:
+            pool = "men" if index % 2 == 0 else "women"
+    return f"https://randomuser.me/api/portraits/{pool}/{index % 100}.jpg"
 
 
 async def _identify(session: AsyncSession, profile: Profile, email: str) -> None:
@@ -99,7 +124,9 @@ async def _make_dater(
     distinct faces.
     """
     gender = gender or _random_gender()
-    profile = await ProfileFactory.create_async(session, state=UserRole.DATER, gender=gender)
+    profile = await ProfileFactory.create_async(
+        session, state=UserRole.DATER, gender=gender, chosen_name=_first_name(gender)
+    )
     await _identify(session, profile, email)
 
     dating_profile = await DatingProfileFactory.create_async(
@@ -124,7 +151,7 @@ async def _make_dater(
             media = await MediaFactory.create_async(
                 session,
                 owner_id=profile.id,
-                file_key=_portrait_url(index * _PHOTOS_PER_PROFILE + order),
+                file_key=_portrait_url(gender, index * _PHOTOS_PER_PROFILE + order),
             )
             await ProfilePhotoFactory.create_async(
                 session,
@@ -172,7 +199,10 @@ async def seed_dev_fixtures(session: AsyncSession) -> Profile:
 
     # ── Wingpeople: wingers winging FOR the dev user ─────────────────────────────
     for i in range(_NUM_WINGERS):
-        winger = await ProfileFactory.create_async(session, state=UserRole.WINGER, gender=_random_gender())
+        winger_gender = _random_gender()
+        winger = await ProfileFactory.create_async(
+            session, state=UserRole.WINGER, gender=winger_gender, chosen_name=_first_name(winger_gender)
+        )
         await _identify(session, winger, f"seed.winger.{i}{SEED_EMAIL_DOMAIN}")
         await ContactFactory.create_async(
             session,

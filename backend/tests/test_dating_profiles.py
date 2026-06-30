@@ -109,6 +109,22 @@ async def test_swipe_pool_returns_preference_matches(graph: DomainGraph, db_sess
     assert graph.dater_a.id not in user_ids
 
 
+async def test_swipe_pool_excludes_when_candidate_not_interested(graph: DomainGraph, db_session: AsyncSession) -> None:
+    """Matching is bidirectional: a candidate uninterested in the viewer's gender is
+    filtered out even though the viewer wants the candidate's gender."""
+    await _normalize_ages(graph, db_session)
+    # dater_a is MALE. Narrow dater_b to women-only so dater_b is NOT open to dater_a.
+    graph.dating_profile_b.interested_gender = [Gender.FEMALE]
+    await db_session.flush()
+
+    rows = await fetch_swipe_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)
+    user_ids = {r.user_id for r in rows}
+
+    # dater_b excluded by the reverse-direction filter; dater_c (still open to men) stays.
+    assert graph.dater_b.id not in user_ids
+    assert graph.dater_c.id in user_ids
+
+
 async def test_swipe_pool_orders_suggestions_first(graph: DomainGraph, db_session: AsyncSession) -> None:
     await _normalize_ages(graph, db_session)
     rows = await fetch_swipe_pool(db_session, viewer_id=graph.dater_a.id, page_size=20, page_offset=0)

@@ -2,12 +2,22 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.contacts.enums import WingpersonStatus
+from app.platform.base.rls import Owner, RLSScopedMixin
 from app.platform.state_machine.models import StateMachineMixin
 from app.utils.sqids import Sqid, SqidType
 
 
 class Contact(
     StateMachineMixin(state_enum=WingpersonStatus, initial_state=WingpersonStatus.INVITED),
+    # Both parties (dater + winger) read and update; only the dater creates/removes.
+    RLSScopedMixin(
+        read=Owner("user_id") | Owner("winger_id"),
+        edit={
+            "INSERT": Owner("user_id"),
+            "UPDATE": Owner("user_id") | Owner("winger_id"),
+            "DELETE": Owner("user_id"),
+        },
+    ),
 ):
     __tablename__ = "contacts"
 

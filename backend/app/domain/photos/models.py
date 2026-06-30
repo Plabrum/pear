@@ -4,15 +4,17 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.photos.enums import PhotoApprovalState
-from app.platform.base.rls_mixins import WingpersonScopedMixin
+from app.platform.base.rls import Authenticated, OwnerOrWinger, RLSScopedMixin
 from app.platform.state_machine.models import StateMachineMixin
 from app.utils.sqids import Sqid, SqidType
 
 
 class ProfilePhoto(
     StateMachineMixin(state_enum=PhotoApprovalState, initial_state=PhotoApprovalState.PENDING),
-    WingpersonScopedMixin,
-    owner_column="owner_id",
+    # Read floor coarsened to "any authenticated actor" (discover/matches render
+    # other daters' photos); approval/active filtering lives in the app query layer.
+    # Writes stay owner + active wingperson (the dater's winger curates photos).
+    RLSScopedMixin(read=Authenticated, edit=OwnerOrWinger("owner_id")),
 ):
     __tablename__ = "profile_photos"
 

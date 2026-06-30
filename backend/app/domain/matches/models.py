@@ -2,10 +2,13 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.base.models import BaseDBModel
+from app.platform.base.rls import Participants, RLSScopedMixin, System
 from app.utils.sqids import Sqid, SqidType
 
 
-class Match(BaseDBModel):
+# Participant-only read; match creation is system-side (the worker/queue path), so
+# the only write granted is a system INSERT — a user can never forge a match row.
+class Match(BaseDBModel, RLSScopedMixin(read=Participants("user_a_id", "user_b_id"), edit={"INSERT": System})):
     __tablename__ = "matches"
 
     # SQL: not null references profiles(id) on delete cascade

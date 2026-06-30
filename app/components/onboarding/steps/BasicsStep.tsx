@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, TextInput, View } from '@/lib/tw';
+import { Pressable, ScrollView, Text, TextInput, View } from '@/lib/tw';
 import { cn } from '@/lib/cn';
 import DateInput from '@/components/ui/DateInput';
 import { createTypedForm } from '@/lib/forms/typed-form';
@@ -15,8 +15,53 @@ type Gender = Database['public']['Enums']['gender'];
 
 const PRONOUNS = ['she/her', 'he/him', 'they/them'] as const;
 
-type BasicsValues = { chosenName: string; dateOfBirth: Date; gender: Gender };
+type BasicsValues = {
+  chosenName: string;
+  dateOfBirth: Date;
+  gender: Gender;
+  interestedGender: Gender[];
+};
 const basicsForm = createTypedForm<BasicsValues>();
+
+// Multi-select chip row — onboarding's "interested in" allows multiple genders.
+function MultiChipRow({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly Gender[];
+  value: Gender[];
+  onChange: (v: Gender[]) => void;
+}) {
+  return (
+    <View className="flex-row flex-wrap" style={{ gap: 6 }}>
+      {options.map((opt) => {
+        const active = value.includes(opt);
+        return (
+          <Pressable
+            key={opt}
+            onPress={() =>
+              onChange(active ? value.filter((v) => v !== opt) : [...value, opt])
+            }
+            className={cn(
+              'h-[30px] px-3 rounded-full items-center justify-center border',
+              active ? 'bg-primary-soft border-transparent' : 'bg-transparent border-border'
+            )}
+          >
+            <Text
+              className={cn(
+                'text-[12.5px] font-medium',
+                active ? 'text-primary' : 'text-foreground-muted'
+              )}
+            >
+              {opt}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export function BasicsStep({
   role,
@@ -32,7 +77,12 @@ export function BasicsStep({
 
   return (
     <basicsForm.Form
-      defaultValues={{ chosenName: '', dateOfBirth: undefined, gender: undefined }}
+      defaultValues={{
+        chosenName: '',
+        dateOfBirth: undefined,
+        gender: undefined,
+        interestedGender: [],
+      }}
       onSubmit={async (v) => {
         // The profile already exists (created at auth); update it by its id,
         // which is the caller's userId.
@@ -51,7 +101,7 @@ export function BasicsStep({
         const dp = await createDatingProfile({
           city: 'Boston',
           ageFrom: 18,
-          interestedGender: [],
+          interestedGender: v.interestedGender,
           religion: 'Prefer not to say',
           interests: [],
           datingStatus: 'open',
@@ -114,6 +164,20 @@ export function BasicsStep({
                   options={GENDERS}
                   value={(value as Gender) ?? null}
                   onChange={(g) => onChange(g)}
+                />
+              )}
+            />
+          </View>
+          <View>
+            <MonoLabel>Interested in</MonoLabel>
+            <basicsForm.CustomField
+              name="interestedGender"
+              rules={{ validate: (v: Gender[]) => v.length > 0 || 'Pick at least one' }}
+              render={({ value, onChange }) => (
+                <MultiChipRow
+                  options={GENDERS}
+                  value={(value as Gender[]) ?? []}
+                  onChange={onChange}
                 />
               )}
             />

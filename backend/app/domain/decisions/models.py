@@ -2,12 +2,20 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.decisions.enums import DecisionState
+from app.platform.base.rls import Owner, OwnerOrWinger, RLSScopedMixin
 from app.platform.state_machine.models import StateMachineMixin
 from app.utils.sqids import Sqid, SqidType
 
 
 class Decision(
     StateMachineMixin(state_enum=DecisionState, initial_state=DecisionState.PENDING),
+    # Visible to actor / recipient / suggester. Insert as the actor or as an active
+    # wingperson of the actor (the dater); only the actor updates. The suggested_by /
+    # self-decision distinction is enforced in the decisions actions, not the floor.
+    RLSScopedMixin(
+        read=Owner("actor_id") | Owner("recipient_id") | Owner("suggested_by"),
+        edit={"INSERT": OwnerOrWinger("actor_id"), "UPDATE": Owner("actor_id")},
+    ),
 ):
     __tablename__ = "decisions"
 
