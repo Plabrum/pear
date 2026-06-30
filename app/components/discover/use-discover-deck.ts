@@ -1,29 +1,37 @@
 import { useRef } from 'react';
 
-import type { SwipeProfile } from '@/lib/api/generated/model';
-import { useSwipeDeck, type FetchMore } from '@/hooks/use-swipe-deck';
+import { useSwipeDeck } from '@/hooks/use-swipe-deck';
 
 export type LikeResult = 'match' | 'liked' | 'error';
 
 type Params = {
-  /** Seed pool (from the parent's suspense query). */
-  initialPool: SwipeProfile[];
-  /** Fetch the next page; called automatically as the deck nears its end. */
-  fetchMore: FetchMore;
+  /** Restrict the feed to profiles who already liked the dater. */
+  likesYouOnly: boolean;
+  /** Restrict the feed to winger hand-picks. */
+  handPickedOnly: boolean;
+  /**
+   * Signature of the dater's search preferences — appended to the feed cache key
+   * so changing preferences re-fetches the feed (the server derives results from
+   * them but they aren't request params).
+   */
+  cacheKeySuffix: readonly unknown[];
 };
 
 /**
- * Discover swipe semantics composed on top of the shared `useSwipeDeck`. Exposes
- * the same `{ card, like, pass, report }` surface the screen relied on before:
- * `like` resolves to 'match' | 'liked' | 'error', `pass`/`report` are fire-and-
- * forget with optimistic advance + rollback on failure. A busy ref guards against
+ * Discover swipe semantics composed on top of the shared {@link useSwipeDeck}.
+ * `like` resolves to 'match' | 'liked' | 'error'; `pass`/`report` advance
+ * optimistically with rollback on failure. A busy ref guards against
  * double-swipes while an action is in flight.
  */
-export function useDiscoverDeck({ initialPool, fetchMore }: Params) {
+export function useDiscoverDeck({ likesYouOnly, handPickedOnly, cacheKeySuffix }: Params) {
   const deck = useSwipeDeck({
-    initialPool,
-    fetchMore,
+    params: {
+      ...(likesYouOnly ? { likesYouOnly: true } : {}),
+      ...(handPickedOnly ? { wingerOnly: true } : {}),
+    },
     actionGroup: 'dating_profile_swipe_actions',
+    cacheKeySuffix,
+    decrementsLikesCount: likesYouOnly,
   });
   const busyRef = useRef(false);
 
@@ -32,47 +40,25 @@ export function useDiscoverDeck({ initialPool, fetchMore }: Params) {
   async function like(): Promise<LikeResult> {
     const c = deck.currentCard;
     if (!c || busyRef.current) return 'error';
-    const action = deck.actionFor(c, 'like');
-    if (!action) return 'error';
     busyRef.current = true;
-    deck.advance();
-    try {
-      const res = await deck.runAction(action, c.profileId);
-      busyRef.current = false;
-      return res.created_id != null ? 'match' : 'liked';
-    } catch {
-      deck.rollback();
-      busyRef.current = false;
-      return 'error';
-    }
+    const res = await deck.run(c, 'like');
+    busyRef.current = false;
+    if (!res) return 'error';
+    return res.created_id != null ? 'match' : 'liked';
   }
 
   async function pass(): Promise<void> {
     const c = deck.currentCard;
     if (!c || busyRef.current) return;
-    const action = deck.actionFor(c, 'pass');
-    if (!action) return;
     busyRef.current = true;
-    deck.advance();
-    try {
-      await deck.runAction(action, c.profileId);
-    } catch {
-      deck.rollback();
-    }
+    await deck.run(c, 'pass');
     busyRef.current = false;
   }
 
   async function report(reason: string): Promise<void> {
     const c = deck.currentCard;
     if (!c) return;
-    const action = deck.actionFor(c, 'report');
-    if (!action) return;
-    deck.advance();
-    try {
-      await deck.runAction(action, c.profileId, { reason });
-    } catch {
-      deck.rollback();
-    }
+    await deck.run(c, 'report', { reason });
   }
 
   return { card, like, pass, report };

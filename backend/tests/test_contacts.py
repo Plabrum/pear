@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +44,7 @@ from app.platform.actions.hydrate import actions_for, resolve_group
 from app.platform.auth.principal import User
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Role
+from app.utils.exceptions import UserFacingError
 from tests.fixtures.graph import DomainGraph
 from tests.fixtures.ids import fake_id
 from tests.fixtures.media import local_media
@@ -295,6 +297,37 @@ async def test_invite_unknown_phone_leaves_winger_unlinked_no_push(
     contact = (await db_session.execute(select(Contact).where(Contact.id == result.created_id))).scalar_one()
     assert contact.winger_id is None
     push_send.assert_not_awaited()
+
+
+async def test_invite_duplicate_raises_user_facing_error(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # A second invite to the same phone while a non-removed contact exists is
+    # rejected with a user-facing message (shown verbatim on the client).
+    deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.DATER)
+    data = InviteWingpersonData(phoneNumber="+19998887777")
+    await InviteWingperson.execute(data, db_session, deps.user, deps)
+
+    with pytest.raises(UserFacingError) as excinfo:
+        await InviteWingperson.execute(data, db_session, deps.user, deps)
+    assert excinfo.value.user_facing is True
+    assert excinfo.value.status_code == 409
+    assert "already invited" in excinfo.value.detail
+
+
+async def test_invite_after_removed_contact_is_allowed(graph: DomainGraph, db_session: AsyncSession) -> None:
+    # A `removed` contact does not block re-inviting the same phone number.
+    removed = Contact(
+        user_id=graph.dater_c.id,
+        phone_number="+19998887777",
+        winger_id=None,
+        state=WingpersonStatus.REMOVED,
+    )
+    db_session.add(removed)
+    await db_session.flush()
+
+    deps = _deps(db_session, user_id=graph.dater_c.id, role=Role.DATER)
+    data = InviteWingpersonData(phoneNumber="+19998887777")
+    result = await InviteWingperson.execute(data, db_session, deps.user, deps)
+    assert result.created_id is not None
 
 
 async def test_accept_invite_transitions_to_active(graph: DomainGraph, db_session: AsyncSession) -> None:

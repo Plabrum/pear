@@ -13,16 +13,18 @@ type PromptCardProps = {
 export function PromptCard({ question, answer, sent, onOpen }: PromptCardProps) {
   return (
     <View
-      className="bg-surface border border-border"
       style={{
+        backgroundColor: colors.white,
+        borderWidth: 1,
+        borderColor: colors.divider,
         borderRadius: 18,
         padding: 14,
       }}
     >
       {question != null && (
         <Text
-          className="text-ink-dim"
           style={{
+            color: colors.inkDim,
             fontSize: 10.5,
             textTransform: 'uppercase',
             letterSpacing: 1.4,
@@ -34,8 +36,8 @@ export function PromptCard({ question, answer, sent, onOpen }: PromptCardProps) 
         </Text>
       )}
       <Text
-        className="text-ink"
         style={{
+          color: colors.ink,
           fontFamily: 'DMSerifDisplay',
           fontSize: 19,
           lineHeight: 24,
@@ -47,15 +49,15 @@ export function PromptCard({ question, answer, sent, onOpen }: PromptCardProps) 
 
       <View style={{ marginTop: 10 }}>
         {sent ? (
-          <View className="flex-row items-center gap-1.5">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="checkmark" size={14} color={colors.leaf} />
-            <Text className="text-primary" style={{ fontSize: 12.5, fontWeight: '600' }}>
+            <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '600' }}>
               Reply sent
             </Text>
           </View>
         ) : (
           <Pressable onPress={onOpen} hitSlop={6}>
-            <Text className="text-primary" style={{ fontSize: 13, fontWeight: '600' }}>
+            <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '600' }}>
               Reply to this prompt →
             </Text>
           </Pressable>

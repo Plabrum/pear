@@ -159,9 +159,15 @@ class LocalMediaClient(BaseMediaClient):
         return PresignedUpload(upload_url=url, key=key)
 
     async def presign_download(self, key: str) -> str:
+        # Seeded dev fixtures store a full external portrait URL as the key — serve
+        # it verbatim so local images actually render (no S3, no local object store).
+        if key.startswith("http"):
+            return key
         return f"{self._base}/download/{self.bucket}/{key}?expires={self.ttl}"
 
     def public_url(self, key: str) -> str:
+        if key.startswith("http"):
+            return key
         return f"{self._public_base}/{key}"
 
     async def delete(self, key: str) -> None:

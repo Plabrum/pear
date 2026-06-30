@@ -3,7 +3,7 @@ import { Image, Platform, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { useWingSwipe } from '@/hooks/use-wing-swipe';
+import { useSwipeDeck } from '@/hooks/use-swipe-deck';
 import { View, Text, Pressable, ScrollView, SafeAreaView } from '@/lib/tw';
 import { FaceAvatar } from '@/components/ui/FaceAvatar';
 import { Pill } from '@/components/ui/Pill';
@@ -11,13 +11,10 @@ import { ForwardSheet } from '@/components/ui/ForwardSheet';
 import { NoteModal } from '@/components/ui/NoteModal';
 import { useGetApiProfilesUserIdSuspense } from '@/lib/api/generated/profiles/profiles';
 import type { SwipeProfile } from '@/lib/api/generated/model';
-import { useGetApiDatingProfilesSwipeSuspense } from '@/lib/api/generated/dating-profiles/dating-profiles';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import { cardButtonShadow } from '@/lib/styles';
 import { colors } from '@/constants/theme';
-
-const PAGE_SIZE = 20;
 
 // ── WingCardEditorial ────────────────────────────────────────────────────────
 
@@ -190,29 +187,35 @@ function WingSwipeContent() {
   const { daterId } = useLocalSearchParams<{ daterId: string }>();
 
   const { data: daterContext } = useGetApiProfilesUserIdSuspense(daterId);
-  const { data: initialPool } = useGetApiDatingProfilesSwipeSuspense({
-    daterId,
-    pageSize: PAGE_SIZE,
-    pageOffset: 0,
-  });
 
-  const { pool, index, suggest, decline } = useWingSwipe(daterId, initialPool);
+  // daterId scopes the feed and is injected into every action body (formContext).
+  const deck = useSwipeDeck({
+    params: { daterId },
+    actionGroup: 'dating_profile_swipe_actions',
+    formContext: { daterId },
+  });
+  const card = deck.currentCard;
+  const remaining = deck.remaining;
   const { data: wingpeopleData } = useGetApiWingpeopleSuspense();
-  const card = pool[index] ?? null;
 
   const daterName = daterContext?.chosenName ?? '';
   const firstName = daterName.split(' ')[0] || daterName;
-  const remaining = Math.max(pool.length - index, 0);
 
   const forwardTargets = wingpeopleData.wingingFor.filter((r) => r.dater?.id !== daterId);
 
   const [noteVisible, setNoteVisible] = useState(false);
   const [forwardOpen, setForwardOpen] = useState(false);
 
+  // Suggest targets the DatingProfile (profileId); daterId comes from formContext.
   async function handleSuggest(note: string | null) {
     setNoteVisible(false);
-    await suggest(note);
+    if (card) await deck.run(card, 'suggest', { note });
   }
+
+  // Fire-and-forget — no rollback (matches prior behavior).
+  const decline = () => {
+    if (card) void deck.run(card, 'decline', undefined, { rollback: false });
+  };
 
   return (
     <>

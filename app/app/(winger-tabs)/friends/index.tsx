@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { toast } from 'sonner-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { colors } from '@/constants/theme';
@@ -16,6 +15,7 @@ import {
   useGetApiWingpeopleSuspense,
 } from '@/lib/api/generated/contacts/contacts';
 import { acceptWingperson, declineWingperson } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 
 function SectionHeader({ title }: { title: string }) {
   return (
@@ -38,20 +38,20 @@ function FriendsContent({ onOpenInvite }: { onOpenInvite: () => void }) {
     queryClient.invalidateQueries({ queryKey: getGetApiWingpeopleQueryKey() });
 
   const handleAccept = async (contactId: string) => {
-    const result = await acceptMutation.mutateAsync(contactId).catch(() => null);
-    if (result == null) {
-      toast.error("Couldn't accept invitation. Try again.");
-      return;
-    }
+    const result = await acceptMutation.mutateAsync(contactId).catch((err) => {
+      toastError(err, "Couldn't accept invitation. Try again.");
+      return null;
+    });
+    if (result == null) return;
     invalidate();
   };
 
   const handleDecline = async (contactId: string) => {
-    const result = await declineMutation.mutateAsync(contactId).catch(() => null);
-    if (result == null) {
-      toast.error("Couldn't decline invitation. Try again.");
-      return;
-    }
+    const result = await declineMutation.mutateAsync(contactId).catch((err) => {
+      toastError(err, "Couldn't decline invitation. Try again.");
+      return null;
+    });
+    if (result == null) return;
     invalidate();
   };
 

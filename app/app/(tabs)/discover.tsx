@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import PulseSpinner from '@/components/ui/PulseSpinner';
 import { View, SafeAreaView } from '@/lib/tw';
 import { colors } from '@/constants/theme';
-import type { Enums } from '@/types/database';
 import { useGetApiDatingProfilesSwipeCountSuspense } from '@/lib/api/generated/dating-profiles/dating-profiles';
 import {
   useGetApiDatingProfilesMeSuspense,
@@ -18,7 +17,7 @@ import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import type { Filter } from '@/components/discover/constants';
 import { DiscoverFilters } from '@/components/discover/DiscoverFilters';
 import { DiscoverPausedScreen } from '@/components/discover/DiscoverPausedScreen';
-import { LikesYouPool, DiscoverFeedPool } from '@/components/discover/PoolView';
+import { DiscoverDeck } from '@/components/discover/DiscoverDeck';
 import {
   FilterEmptyState,
   WingEmptyState,
@@ -26,13 +25,37 @@ import {
 } from '@/components/discover/EmptyStates';
 
 function DiscoverContent() {
+  const queryClient = useQueryClient();
+  const { data: datingProfile } = useGetApiDatingProfilesMeSuspense();
   const { data: likesYouCountResponse } = useGetApiDatingProfilesSwipeCountSuspense();
   const { data: wingpeopleData } = useGetApiWingpeopleSuspense();
   const wingingFor = wingpeopleData.wingingFor;
-  const [activeFilters, setActiveFilters] = useState<Filter[]>([]);
-  const [decidedLikesYou, setDecidedLikesYou] = useState<ReadonlySet<string>>(() => new Set());
 
-  const likesYouCount = Math.max(0, likesYouCountResponse.count - decidedLikesYou.size);
+  const [activeFilters, setActiveFilters] = useState<Filter[]>([]);
+
+  const onResume = () =>
+    queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
+
+  // `/dating-profiles/me` is `OwnDatingProfile | null` — null only before the
+  // profile exists (onboarding). The gate guarantees one before discover, so a
+  // null here is unexpected; treat it (and any non-open status) as paused. The
+  // `!== 'open'` guard then narrows datingStatus to `'break'`, no cast needed.
+  if (datingProfile == null) {
+    return <DiscoverPausedScreen status="break" datingProfileId="" onResume={onResume} />;
+  }
+  if (datingProfile.datingStatus !== 'open') {
+    return (
+      <DiscoverPausedScreen
+        status={datingProfile.datingStatus}
+        datingProfileId={datingProfile.id}
+        onResume={onResume}
+      />
+    );
+  }
+
+  // The unseen-likes badge: the feed's optimistic decisions keep this count fresh
+  // (the deck pokes the count cache as it consumes likes), so read it directly.
+  const likesYouCount = likesYouCountResponse.count;
 
   const toggleFilter = (key: Filter) =>
     setActiveFilters((prev) =>
@@ -42,7 +65,17 @@ function DiscoverContent() {
 
   const wantsLikes = activeFilters.includes('likes');
   const wantsHandPicked = activeFilters.includes('handpicked');
-  const filterKey = `${wantsLikes ? 1 : 0}-${wantsHandPicked ? 1 : 0}`;
+
+  // The feed is derived server-side from the dater's search preferences, which
+  // aren't request params — fold a signature of them into the deck's cache key so
+  // changing preferences re-fetches the feed (no remount; filters flow through
+  // their own props).
+  const preferenceKey = [
+    datingProfile.ageFrom,
+    datingProfile.ageTo,
+    datingProfile.interestedGender.join(','),
+    datingProfile.religiousPreference ?? '',
+  ];
 
   const emptyState =
     activeFilters.length === 0 ? (
@@ -52,9 +85,6 @@ function DiscoverContent() {
     ) : (
       <FilterEmptyState onClear={clearFilters} />
     );
-
-  const decrementLikes = (recipientId: string) =>
-    setDecidedLikesYou((prev) => (prev.has(recipientId) ? prev : new Set(prev).add(recipientId)));
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -72,55 +102,22 @@ function DiscoverContent() {
           </View>
         }
       >
-        {wantsLikes ? (
-          <LikesYouPool
-            key={`likes-${filterKey}`}
-            emptyState={emptyState}
-            onDecrementLikes={decrementLikes}
-            handPickedOnly={wantsHandPicked}
-            wingingFor={wingingFor}
-          />
-        ) : (
-          <DiscoverFeedPool
-            key={`feed-${filterKey}`}
-            emptyState={emptyState}
-            handPickedOnly={wantsHandPicked}
-            wingingFor={wingingFor}
-          />
-        )}
+        <DiscoverDeck
+          likesYouOnly={wantsLikes}
+          handPickedOnly={wantsHandPicked}
+          cacheKeySuffix={preferenceKey}
+          emptyState={emptyState}
+          wingingFor={wingingFor}
+        />
       </Suspense>
     </SafeAreaView>
   );
 }
 
 export default function DiscoverScreen() {
-  const queryClient = useQueryClient();
-  const { data: datingProfile } = useGetApiDatingProfilesMeSuspense();
-
-  if (datingProfile?.datingStatus !== 'open') {
-    const status =
-      (datingProfile?.datingStatus as Exclude<Enums<'dating_status'>, 'open'>) ?? 'break';
-    return (
-      <DiscoverPausedScreen
-        status={status}
-        datingProfileId={datingProfile?.id ?? ''}
-        onResume={() =>
-          queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() })
-        }
-      />
-    );
-  }
-
-  const prefKey = [
-    datingProfile?.ageFrom,
-    datingProfile?.ageTo,
-    datingProfile?.interestedGender?.join(','),
-    datingProfile?.religiousPreference ?? '',
-  ].join('|');
-
   return (
     <ScreenSuspense>
-      <DiscoverContent key={prefKey} />
+      <DiscoverContent />
     </ScreenSuspense>
   );
 }

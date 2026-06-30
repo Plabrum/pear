@@ -6,7 +6,6 @@ import {
   NativeSyntheticEvent,
   StyleSheet,
 } from 'react-native';
-import { toast } from 'sonner-native';
 import type { UseFormReturn } from 'react-hook-form';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -16,6 +15,7 @@ import {
   deletePromptResponse,
   approvePromptResponse,
 } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 
 import { FaceAvatar } from '@/components/ui/FaceAvatar';
 import { ScrollView, Text, View, Pressable } from '@/lib/tw';
@@ -148,9 +148,9 @@ export function PromptsTab({ form, onRefresh }: Props) {
     );
     try {
       await approvePromptResponse(responseId);
-    } catch {
+    } catch (err) {
       form.setValue('prompts', prev);
-      toast.error('Could not approve comment.');
+      toastError(err, 'Could not approve comment.');
     }
   };
 
@@ -164,9 +164,9 @@ export function PromptsTab({ form, onRefresh }: Props) {
     );
     try {
       await deletePromptResponse(responseId);
-    } catch {
+    } catch (err) {
       form.setValue('prompts', prev);
-      toast.error('Could not reject comment.');
+      toastError(err, 'Could not reject comment.');
     }
   };
 
@@ -178,9 +178,9 @@ export function PromptsTab({ form, onRefresh }: Props) {
     );
     try {
       await deleteProfilePrompt(promptId);
-    } catch {
+    } catch (err) {
       form.setValue('prompts', prev);
-      toast.error('Could not remove prompt.');
+      toastError(err, 'Could not remove prompt.');
     }
   };
 

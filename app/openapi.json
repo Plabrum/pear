@@ -2966,6 +2966,10 @@
         "properties": {
           "user": {
             "$ref": "#/components/schemas/UserOut"
+          },
+          "hasDatingProfile": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",

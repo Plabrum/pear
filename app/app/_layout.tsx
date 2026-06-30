@@ -4,10 +4,12 @@ import 'react-native-reanimated';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { Stack, Redirect, useSegments, type Href } from 'expo-router';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { PortalHost } from '@rn-primitives/portal';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Toaster } from 'sonner-native';
-import { useQuery, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { useFonts } from 'expo-font';
@@ -22,12 +24,6 @@ import {
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useSession } from '@/context/auth';
 import { queryClient } from '@/lib/queryClient';
-import {
-  getApiProfilesMe,
-  getGetApiProfilesMeQueryKey,
-  getApiDatingProfilesMe,
-  getGetApiDatingProfilesMeQueryKey,
-} from '@/lib/api/generated/profiles/profiles';
 import { registerPushToken } from '@/lib/push';
 import Splash from '@/components/ui/Splash';
 import { peekPendingWingerInvite, clearPendingWingerInvite } from './invite';
@@ -36,46 +32,11 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-// Route groups the auth gate can land a user in, plus their concrete entry href.
-type Gate = { group: string; href: Href };
-
-// Declarative auth gate — mirrors the routing table in CLAUDE.md. Guard clauses
-// run top-to-bottom so the priority (auth -> onboarding -> invite -> winger ->
-// dater) is explicit, with a single return per branch.
-function resolveGate(args: {
-  session: boolean;
-  needsOnboarding: boolean;
-  isWinger: boolean;
-  pendingInvite: boolean;
-}): Gate {
-  if (!args.session) return { group: '(auth)', href: '/(auth)/login' };
-  if (args.needsOnboarding) return { group: '(onboarding)', href: '/(onboarding)' };
-  // A pending winger-invite deep link overrides the default landing for any
-  // authenticated, onboarded user — drop them on wingpeople.
-  if (args.pendingInvite) return { group: '(tabs)', href: '/(tabs)/profile/wingpeople' };
-  if (args.isWinger) return { group: '(winger-tabs)', href: '/(winger-tabs)/friends' };
-  return { group: '(tabs)', href: '/(tabs)/discover' };
-}
-
-// Top-level routes that own their own navigation and must not be yanked by the
-// gate (utility/standalone screens + the self-redirecting deep-link handlers).
-const GATE_EXEMPT_GROUPS = new Set(['settings', 'invite', 'magic-link']);
-
 function AppShell() {
-  const { session, loading: authLoading } = useSession();
-
-  const { data: profile, isPending: profilePending } = useQuery({
-    queryKey: getGetApiProfilesMeQueryKey(),
-    queryFn: getApiProfilesMe,
-    enabled: !!session,
-  });
-  const { data: datingProfile, isPending: datingPending } = useQuery({
-    queryKey: getGetApiDatingProfilesMeQueryKey(),
-    queryFn: getApiDatingProfilesMe,
-    enabled: !!session,
-  });
-
-  const loading = authLoading || (!!session && (profilePending || datingPending));
+  // Pending/offline states are handled inside AuthProvider; here the session is
+  // settled — either null (unauthenticated) or a full Session.
+  const { session } = useSession();
+  const router = useRouter();
 
   // Push-token registration is a sanctioned mount/identity effect (genuine
   // external system), not a routing effect — left in place per CLAUDE.md.
@@ -83,44 +44,55 @@ function AppShell() {
     if (session?.user.id) registerPushToken(session.user.id);
   }, [session?.user.id]);
 
-  const segments = useSegments();
-  const currentGroup = segments[0];
-
-  if (loading) return <Splash />;
-
+  // Gate inputs come entirely off the single session query — no routing fetches.
+  const authed = !!session;
+  const role = session?.user.role ?? null;
   const needsOnboarding =
-    !!session && (!profile?.chosenName || (!datingProfile && profile?.role !== 'winger'));
+    authed && (!session.user.chosenName || (!session.hasDatingProfile && role !== 'winger'));
+  const onboarded = authed && !needsOnboarding;
   // `role` is the single source of current mode — "winging" is just role === winger.
-  const isWinger = !!session && profile?.role === 'winger';
-  const pendingInvite = peekPendingWingerInvite();
+  const isWinger = role === 'winger';
 
-  const gate = resolveGate({
-    session: !!session,
-    needsOnboarding,
-    isWinger,
-    pendingInvite,
-  });
+  // One-shot winger-invite handoff. The deep link sets the in-memory intent
+  // while logged out; once the user is authenticated, onboarded, and in dater
+  // mode (the only state where wingpeople is reachable), consume it and jump
+  // there imperatively. Deep-link handling is a sanctioned external event, and
+  // an effect-time `router.replace` is mount-safe — unlike a render-time
+  // <Redirect>, which raced the Stack and caused the flicker/warnings.
+  useEffect(() => {
+    if (onboarded && !isWinger && peekPendingWingerInvite()) {
+      clearPendingWingerInvite();
+      router.replace('/(tabs)/profile/wingpeople');
+    }
+  }, [onboarded, isWinger, router]);
 
-  // The user has reached their gated destination group — consume the one-shot
-  // invite intent so later launches route normally.
-  if (pendingInvite && currentGroup === gate.group) clearPendingWingerInvite();
-
-  const needsRedirect =
-    !!currentGroup && currentGroup !== gate.group && !GATE_EXEMPT_GROUPS.has(currentGroup);
-
+  // Declarative auth gate via Stack.Protected — mirrors the routing table in
+  // CLAUDE.md (auth -> onboarding -> winger/dater). When a route's guard is
+  // false it is removed and the router falls back to the first available
+  // screen, so no <Redirect> and no useSegments() bookkeeping is needed. The
+  // utility/deep-link routes carry no guard — always available.
   return (
-    <>
-      {needsRedirect && <Redirect href={gate.href} />}
-      <Stack screenOptions={{ animation: 'none' }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="(winger-tabs)" options={{ headerShown: false }} />
+    <Stack screenOptions={{ animation: 'none' }}>
+      <Stack.Protected guard={!authed}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={authed && needsOnboarding}>
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-        <Stack.Screen name="invite" options={{ headerShown: false }} />
-        <Stack.Screen name="magic-link" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ headerShown: false }} />
-      </Stack>
-    </>
+      </Stack.Protected>
+
+      <Stack.Protected guard={onboarded && isWinger}>
+        <Stack.Screen name="(winger-tabs)" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={onboarded && !isWinger}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack.Protected>
+
+      <Stack.Screen name="invite" options={{ headerShown: false }} />
+      <Stack.Screen name="magic-link" options={{ headerShown: false }} />
+      <Stack.Screen name="settings" options={{ headerShown: false }} />
+    </Stack>
   );
 }
 
@@ -142,7 +114,12 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-              <AppShell />
+              <BottomSheetModalProvider>
+                <AppShell />
+                {/* PortalHost sits inside the providers so portaled overlays
+                    (Dialog / Sheet) inherit Query, Auth and Theme context. */}
+                <PortalHost />
+              </BottomSheetModalProvider>
               <Toaster position="bottom-center" richColors />
               <StatusBar style="auto" />
             </ThemeProvider>

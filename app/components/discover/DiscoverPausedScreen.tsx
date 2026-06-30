@@ -1,9 +1,9 @@
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner-native';
 
 import { View, Text, SafeAreaView } from '@/lib/tw';
-import type { Enums } from '@/types/database';
+import type { DatingStatus } from '@/lib/api/generated/model';
 import { resumeDating } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 import { LargeHeader } from '@/components/ui/LargeHeader';
 import { Sprout } from '@/components/ui/Sprout';
 
@@ -14,7 +14,7 @@ export function DiscoverPausedScreen({
 }: {
   // "winging" is no longer a dating status (it's the profile role) — the only
   // paused dating status is `break`.
-  status: Exclude<Enums<'dating_status'>, 'open'>;
+  status: Exclude<DatingStatus, 'open'>;
   datingProfileId: string;
   onResume: () => void;
 }) {
@@ -26,8 +26,8 @@ export function DiscoverPausedScreen({
   async function resume() {
     try {
       await resumeDating(datingProfileId);
-    } catch {
-      toast.error('Something went wrong. Please try again.');
+    } catch (err) {
+      toastError(err, 'Something went wrong. Please try again.');
       return;
     }
     onResume();

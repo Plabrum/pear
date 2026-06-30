@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { View, Text } from '@/lib/tw';
+import { colors } from '@/constants/theme';
 import {
   useGetApiMatchesMatchIdSheetSuspense,
   getGetApiMatchesMatchIdSheetQueryKey,
@@ -42,8 +43,8 @@ export function SheetBody({ match }: { match: MatchSummary }) {
     <View style={{ paddingHorizontal: 20, gap: 16, paddingTop: 16 }}>
       {wingNote != null && (
         <View
-          className="bg-leaf-soft"
           style={{
+            backgroundColor: colors.leafSoft,
             borderRadius: 16,
             padding: 14,
             flexDirection: 'row',
@@ -54,8 +55,8 @@ export function SheetBody({ match }: { match: MatchSummary }) {
           <FaceAvatar name={wingNote.winger?.chosenName ?? 'Wing'} size={28} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
-              className="text-primary"
               style={{
+                color: colors.primary,
                 fontSize: 11,
                 fontWeight: '700',
                 textTransform: 'uppercase',
@@ -64,7 +65,7 @@ export function SheetBody({ match }: { match: MatchSummary }) {
             >
               {wingNote.winger?.chosenName ?? 'Your wing'} says
             </Text>
-            <Text className="text-ink" style={{ fontSize: 13, lineHeight: 18, marginTop: 2 }}>
+            <Text style={{ color: colors.ink, fontSize: 13, lineHeight: 18, marginTop: 2 }}>
               “{wingNote.note}”
             </Text>
           </View>

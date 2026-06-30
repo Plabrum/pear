@@ -1,7 +1,6 @@
 import { StyleSheet, Platform } from 'react-native';
 import { ScrollView, Text, Pressable, View } from '@/lib/tw';
 import { useRouter } from 'expo-router';
-import { toast } from 'sonner-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { UseFormReturn } from 'react-hook-form';
 
@@ -11,6 +10,7 @@ import {
   getGetApiDatingProfilesMeQueryKey,
 } from '@/lib/api/generated/profiles/profiles';
 import { pauseDating, resumeDating, switchToWinger } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 
 import { Pill } from '@/components/ui/Pill';
 import { Sprout } from '@/components/ui/Sprout';
@@ -53,8 +53,8 @@ export function AboutMeTab({ form, data }: Props) {
         await switchToWinger(data.userId);
         queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
-      } catch {
-        toast.error('Could not update status. Please try again.');
+      } catch (err) {
+        toastError(err, 'Could not update status. Please try again.');
       }
       return;
     }
@@ -65,9 +65,9 @@ export function AboutMeTab({ form, data }: Props) {
       await (status === 'break' ? pauseDating(data.id) : resumeDating(data.id));
       queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
-    } catch {
+    } catch (err) {
       form.setValue('datingStatus', prev);
-      toast.error('Could not update status. Please try again.');
+      toastError(err, 'Could not update status. Please try again.');
     }
   };
 

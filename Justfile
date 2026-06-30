@@ -43,6 +43,8 @@ db-migrate +msg:
     cd backend && uv run ruff check --fix alembic/versions/ && uv run ruff format alembic/versions/
 db-downgrade:
     cd backend && uv run alembic downgrade -1
+fixtures:
+    cd backend && uv run python -m app.platform.queue.run_fixtures
 db-psql:
     psql postgresql://postgres:postgres@localhost:5432/pear
 

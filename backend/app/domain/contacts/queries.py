@@ -314,3 +314,23 @@ async def find_profile_id_by_phone(db: AsyncSession, phone_number: str) -> Sqid 
     return (
         await db.execute(select(Profile.id).where(Profile.phone_number == phone_number).limit(1))
     ).scalar_one_or_none()
+
+
+async def has_live_contact(db: AsyncSession, user_id: Sqid, phone_number: str) -> bool:
+    """True if this dater already has a non-removed contact for that phone number.
+
+    Guards the invite action against creating a duplicate wingperson row. A
+    `removed` contact does not count — re-inviting a removed wingperson is allowed.
+    """
+    contact_id = (
+        await db.execute(
+            select(Contact.id)
+            .where(
+                Contact.user_id == user_id,
+                Contact.phone_number == phone_number,
+                Contact.state != WingpersonStatus.REMOVED,
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return contact_id is not None

@@ -1,22 +1,18 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { colors } from '@/constants/theme';
-import { useWingSwipe } from '@/hooks/use-wing-swipe';
-import { View, Text, Pressable, ScrollView, TextInput, SafeAreaView } from '@/lib/tw';
+import { useSwipeDeck } from '@/hooks/use-swipe-deck';
+import { View, Text, Pressable, ScrollView, SafeAreaView } from '@/lib/tw';
 import { NavHeader } from '@/components/ui/NavHeader';
 import { PhotoRect } from '@/components/ui/PhotoRect';
 import { Pill } from '@/components/ui/Pill';
 import { Sprout } from '@/components/ui/Sprout';
+import { Sheet } from '@/components/ui/Sheet';
+import { KitField, TextareaControl } from '@/lib/forms/fields';
 import { useGetApiProfilesUserIdSuspense } from '@/lib/api/generated/profiles/profiles';
 import type { SwipeProfile } from '@/lib/api/generated/model';
-import { useGetApiDatingProfilesSwipeSuspense } from '@/lib/api/generated/dating-profiles/dating-profiles';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import { cardButtonShadow } from '@/lib/styles';
-
-const PAGE_SIZE = 20;
 
 // ── WingCardView ──────────────────────────────────────────────────────────────
 
@@ -55,7 +51,6 @@ function NoteModal({
   onSend: (note: string | null) => void;
   onDismiss: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const [note, setNote] = useState('');
 
   function handleSend(withNote: boolean) {
@@ -64,44 +59,32 @@ function NoteModal({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onDismiss}>
-      <View className="flex-1 bg-black/45">
-        <Pressable className="flex-1" onPress={onDismiss} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}
-        >
-          <View
-            className="bg-white rounded-tl-[20px] rounded-tr-[20px] px-6 pt-3"
-            style={{ paddingBottom: insets.bottom + 20 }}
-          >
-            <View className="self-center w-9 h-1 rounded-[2px] bg-fg-ghost mb-5" />
-            <Text className="text-lg font-bold text-fg mb-1.5">Add a note?</Text>
-            <Text className="text-sm text-fg-muted leading-5 mb-4">
-              Let them know why you think they{"'"}d get along. (Optional)
-            </Text>
-            <TextInput
-              className="border-[1.5px] border-separator rounded-xl px-4 py-[14px] text-sm text-fg bg-white min-h-[100px]"
-              placeholder="She loves hiking and has a great laugh..."
-              placeholderTextColor={colors.inkGhost}
-              multiline
-              numberOfLines={4}
-              value={note}
-              onChangeText={setNote}
-              textAlignVertical="top"
-            />
-            <View className="mt-4 gap-[10px]">
-              <Sprout block variant="secondary" onPress={() => handleSend(false)}>
-                Skip & Send
-              </Sprout>
-              <Sprout block onPress={() => handleSend(true)}>
-                Add Note & Send
-              </Sprout>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+    <Sheet
+      visible={visible}
+      onClose={onDismiss}
+      onShow={() => setNote('')}
+      title="Add a note?"
+      subtitle="Let them know why you think they'd get along."
+      footer={
+        <View style={{ gap: 10 }}>
+          <Sprout block size="lg" onPress={() => handleSend(true)} disabled={!note.trim()}>
+            Add note & send
+          </Sprout>
+          <Sprout block variant="secondary" onPress={() => handleSend(false)}>
+            Skip & send
+          </Sprout>
+        </View>
+      }
+    >
+      <KitField label="Note" optional>
+        <TextareaControl
+          value={note}
+          onChange={setNote}
+          placeholder="She loves hiking and has a great laugh…"
+          autoFocus
+        />
+      </KitField>
+    </Sheet>
   );
 }
 
@@ -125,24 +108,30 @@ function WingSwipeContent() {
   const { id: daterId } = useLocalSearchParams<{ id: string }>();
 
   const { data: daterContext } = useGetApiProfilesUserIdSuspense(daterId);
-  const { data: initialPool } = useGetApiDatingProfilesSwipeSuspense({
-    daterId,
-    pageSize: PAGE_SIZE,
-    pageOffset: 0,
-  });
 
-  const { pool, index, suggest, decline } = useWingSwipe(daterId, initialPool);
-  const card = pool[index] ?? null;
+  // daterId scopes the feed and is injected into every action body (formContext).
+  const deck = useSwipeDeck({
+    params: { daterId },
+    actionGroup: 'dating_profile_swipe_actions',
+    formContext: { daterId },
+  });
+  const card = deck.currentCard;
 
   const daterName = daterContext?.chosenName ?? '';
   const firstName = daterName.split(' ')[0] || daterName;
 
   const [noteVisible, setNoteVisible] = useState(false);
 
+  // Suggest targets the DatingProfile (profileId); daterId comes from formContext.
   async function handleSuggest(note: string | null) {
     setNoteVisible(false);
-    await suggest(note);
+    if (card) await deck.run(card, 'suggest', { note });
   }
+
+  // Fire-and-forget — no rollback (matches prior behavior).
+  const decline = () => {
+    if (card) void deck.run(card, 'decline', undefined, { rollback: false });
+  };
 
   return (
     <>

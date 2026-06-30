@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { Platform } from 'react-native';
 import { toast } from 'sonner-native';
 import { View, Text } from '@/lib/tw';
-import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PearMark } from '@/components/ui/PearMark';
 import { Sprout } from '@/components/ui/Sprout';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { EmailSheet } from '@/components/auth/EmailSheet';
 import { useAuthActions } from '@/context/auth';
+import { toastError } from '@/lib/api/error-toast';
 import { colors } from '@/constants/theme';
 
 // Decorative PearMark fills (SVG color props — escape-hatch hex, no token).
@@ -16,9 +18,9 @@ const SKIN = '#E8C77A';
 const BLUSH = '#E9A6A0';
 
 export default function LoginScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { signInWithApple } = useAuthActions();
+  const [emailOpen, setEmailOpen] = useState(false);
 
   const handleAppleSignIn = async () => {
     if (Platform.OS !== 'ios') return;
@@ -51,13 +53,12 @@ export default function LoginScreen() {
       );
 
       if (error) {
-        toast.error(error.message);
+        toastError(error);
         return;
       }
     } catch (e: any) {
       if (e.code === 'ERR_REQUEST_CANCELED') return;
-      console.error('Apple sign-in error:', e);
-      toast.error(e.message ?? 'Apple sign-in failed');
+      toastError(e, 'Apple sign-in failed');
     }
   };
 
@@ -144,7 +145,7 @@ export default function LoginScreen() {
           size="lg"
           variant="secondary"
           icon={<IconSymbol name="envelope.fill" size={16} color={colors.ink} />}
-          onPress={() => router.push('/(auth)/email')}
+          onPress={() => setEmailOpen(true)}
         >
           Email
         </Sprout>
@@ -158,6 +159,8 @@ export default function LoginScreen() {
           </Text>
         </Text>
       </View>
+
+      <EmailSheet visible={emailOpen} onClose={() => setEmailOpen(false)} />
     </View>
   );
 }

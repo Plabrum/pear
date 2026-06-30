@@ -11,7 +11,7 @@ import { getApiDatingProfilesMe } from '@/lib/api/generated/profiles/profiles';
 import { deletePhoto } from '@/lib/api/actions';
 import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
 import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
-import { toast } from 'sonner-native';
+import { toastError } from '@/lib/api/error-toast';
 import { StepHeader } from '@/components/onboarding/chrome';
 
 type LocalPhoto = { id: string; uri: string };
@@ -44,9 +44,9 @@ export function PhotosStep({ dpId, onContinue }: { dpId: string | null; onContin
     setPhotos((p) => p.filter((x) => x.id !== photoId));
     try {
       await deletePhoto(photoId);
-    } catch {
+    } catch (err) {
       setPhotos(previous);
-      toast.error('Failed to remove photo. Please try again.');
+      toastError(err, 'Failed to remove photo. Please try again.');
     }
   }
 

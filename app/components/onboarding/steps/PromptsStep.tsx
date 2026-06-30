@@ -5,7 +5,7 @@ import { Sprout } from '@/components/ui/Sprout';
 import { colors } from '@/constants/theme';
 import { useGetApiPromptTemplatesOnboardingSuspense } from '@/lib/api/generated/prompts/prompts';
 import { addProfilePrompt } from '@/lib/api/actions';
-import { toast } from 'sonner-native';
+import { toastError } from '@/lib/api/error-toast';
 import { StepHeader } from '@/components/onboarding/chrome';
 
 type AddedPrompt = { id: string; question: string; answer: string };
@@ -33,7 +33,7 @@ export function PromptsStep({ onContinue }: { onContinue: () => void }) {
       setActiveTemplateId(null);
       setDraft('');
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Failed to save prompt');
+      toastError(e, 'Failed to save prompt');
     } finally {
       setSubmitting(false);
     }

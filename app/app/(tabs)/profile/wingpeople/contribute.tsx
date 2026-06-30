@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import PulseSpinner from '@/components/ui/PulseSpinner';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { toast } from 'sonner-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '@/context/auth';
@@ -14,11 +13,14 @@ import {
 } from '@/lib/api/generated/profiles/profiles';
 import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
 import { addPromptResponse } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
 
-import { View, Text, Pressable, ScrollView, SafeAreaView, TextInput } from '@/lib/tw';
+import { View, Text, Pressable, ScrollView, SafeAreaView } from '@/lib/tw';
 import { PhotoRect } from '@/components/ui/PhotoRect';
 import { Sprout } from '@/components/ui/Sprout';
+import { Sheet } from '@/components/ui/Sheet';
+import { KitField, TextareaControl } from '@/lib/forms/fields';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { colors } from '@/constants/theme';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
@@ -46,7 +48,6 @@ function ResponseModal({
   onSubmit: (message: string) => void;
   onDismiss: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const [message, setMessage] = useState('');
 
   const handleSubmit = () => {
@@ -56,85 +57,27 @@ function ResponseModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onDismiss}>
-      <View className="flex-1" style={{ backgroundColor: 'rgba(31,27,22,0.45)' }}>
-        <Pressable className="flex-1" onPress={onDismiss} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ position: 'absolute', bottom: 0, left: 0, right: 0 }}
-        >
-          <View
-            className="bg-canvas"
-            style={{
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              paddingHorizontal: 20,
-              paddingTop: 14,
-              paddingBottom: insets.bottom + 24,
-            }}
-          >
-            <View
-              style={{
-                alignSelf: 'center',
-                width: 40,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: colors.divider,
-                marginBottom: 14,
-              }}
-            />
-            <Text
-              className="text-ink-dim"
-              style={{
-                fontSize: 10,
-                letterSpacing: 1.4,
-                textTransform: 'uppercase',
-                fontWeight: '600',
-              }}
-            >
-              Prompt
-            </Text>
-            <Text
-              className="font-serif text-ink"
-              style={{
-                fontSize: 19,
-                lineHeight: 24,
-                letterSpacing: -0.2,
-                marginTop: 4,
-                marginBottom: 12,
-              }}
-              numberOfLines={3}
-            >
-              {promptQuestion}
-            </Text>
-            <TextInput
-              className="bg-surface text-ink"
-              style={{
-                width: '100%',
-                minHeight: 100,
-                borderWidth: 1,
-                borderColor: colors.divider,
-                borderRadius: 14,
-                padding: 12,
-                fontSize: 14,
-                textAlignVertical: 'top',
-              }}
-              placeholder={`Why ${daterFirstName || 'they'} should answer this…`}
-              placeholderTextColor={colors.inkDim}
-              multiline
-              value={message}
-              onChangeText={setMessage}
-              autoFocus
-            />
-            <View style={{ marginTop: 14 }}>
-              <Sprout block onPress={handleSubmit} disabled={!message.trim()}>
-                Send comment
-              </Sprout>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+    <Sheet
+      visible={visible}
+      onClose={onDismiss}
+      onShow={() => setMessage('')}
+      title="Add a comment"
+      subtitle={promptQuestion}
+      footer={
+        <Sprout block size="lg" onPress={handleSubmit} disabled={!message.trim()}>
+          Send comment
+        </Sprout>
+      }
+    >
+      <KitField label="Comment">
+        <TextareaControl
+          value={message}
+          onChange={setMessage}
+          placeholder={`Why ${daterFirstName || 'they'} should answer this…`}
+          autoFocus
+        />
+      </KitField>
+    </Sheet>
   );
 }
 
@@ -160,7 +103,9 @@ function ContributeContent() {
 
   const photos = data?.datingProfile?.photos ?? [];
   const approvedPhotos = photos.filter((p) => p.status === 'approved');
-  const myPendingPhotos = photos.filter((p) => p.status === 'pending' && p.suggesterId === wingerId);
+  const myPendingPhotos = photos.filter(
+    (p) => p.status === 'pending' && p.suggesterId === wingerId
+  );
 
   const handleSuggestPhoto = async () => {
     const uri = await pickAndResizePhoto();
@@ -180,12 +125,12 @@ function ContributeContent() {
     const promptId = respondingToPrompt.id;
     setRespondingToPrompt(null);
     const result = await addPromptResponse({ profilePromptId: promptId, message }).catch(
-      () => null
+      (err) => {
+        toastError(err, "Couldn't send comment. Try again.");
+        return null;
+      }
     );
-    if (result == null) {
-      toast.error("Couldn't send comment. Try again.");
-      return;
-    }
+    if (result == null) return;
     setRespondedIds((prev) => {
       const next = new Set(prev);
       next.add(promptId);

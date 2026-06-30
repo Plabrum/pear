@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { toast } from 'sonner-native';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -13,6 +12,7 @@ import {
   getApiDatingProfilesMe,
 } from '@/lib/api/generated/profiles/profiles';
 import { switchToDater } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 import type { OwnDatingProfile } from '@/lib/api/generated/model';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import { View, Text, Pressable, SafeAreaView } from '@/lib/tw';
@@ -164,8 +164,8 @@ function ProfileScreenInner() {
         await switchToDater(userId);
         queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
-      } catch {
-        toast.error("Couldn't switch profile. Try again.");
+      } catch (err) {
+        toastError(err, "Couldn't switch profile. Try again.");
       }
     };
 

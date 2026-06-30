@@ -1,12 +1,12 @@
 import { Alert, Dimensions } from 'react-native';
 import PulseSpinner from '@/components/ui/PulseSpinner';
-import { toast } from 'sonner-native';
 import type { UseFormReturn } from 'react-hook-form';
 
 import type { OwnDatingProfile } from '@/lib/api/generated/model';
 import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
 import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
 import { reorderPhoto } from '@/lib/api/actions';
+import { toastError } from '@/lib/api/error-toast';
 import { useActionExecutor } from '@/hooks/actions/use-action-executor';
 import { shortKey, type ActionDTO } from '@/lib/actions/types';
 
@@ -79,9 +79,9 @@ export function PhotosTab({ form, data, onRefresh }: Props) {
     try {
       await Promise.all(payload.map(({ id, displayOrder }) => reorderPhoto(id, { displayOrder })));
       onRefresh();
-    } catch {
+    } catch (err) {
       form.setValue('photos', prev);
-      toast.error('Could not reorder photos.');
+      toastError(err, 'Could not reorder photos.');
     }
   };
 

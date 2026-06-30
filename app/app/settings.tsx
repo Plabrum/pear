@@ -1,10 +1,9 @@
-import { Modal, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
-import { toast } from 'sonner-native';
+import { toastError } from '@/lib/api/error-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/context/auth';
 import {
@@ -13,14 +12,10 @@ import {
   getGetApiDatingProfilesMeQueryKey,
   getGetApiProfilesMeQueryKey,
 } from '@/lib/api/generated/profiles/profiles';
-import {
-  switchToWinger,
-  switchToDater,
-  pauseDating,
-  resumeDating,
-} from '@/lib/api/actions';
+import { switchToWinger, switchToDater, pauseDating, resumeDating } from '@/lib/api/actions';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import { View, Text, ScrollView, Pressable, SafeAreaView } from '@/lib/tw';
+import { Sheet } from '@/components/ui/Sheet';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import { SectionLabel } from '@/components/ui/SectionLabel';
 import { colors } from '@/constants/theme';
@@ -106,7 +101,6 @@ function SettingsScreenInner() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { signOut } = useAuth();
-  const insets = useSafeAreaInsets();
 
   const { data: profile } = useGetApiProfilesMeSuspense();
   const { data: datingProfile } = useGetApiDatingProfilesMeSuspense();
@@ -144,7 +138,7 @@ function SettingsScreenInner() {
       queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
     },
-    onError: () => toast.error("Couldn't update dating status. Try again."),
+    onError: (err) => toastError(err, "Couldn't update dating status. Try again."),
     onSettled: () => setStatusPickerVisible(false),
   });
 
@@ -158,7 +152,7 @@ function SettingsScreenInner() {
 
   const handleLogOut = async () => {
     const { error } = await signOut();
-    if (error) toast.error('Could not log out. Please try again.');
+    if (error) toastError(error, 'Could not log out. Please try again.');
   };
 
   return (
@@ -195,78 +189,41 @@ function SettingsScreenInner() {
         </Section>
 
         {/* ── Dating Status Picker ─────────────────────────────────────────────── */}
-        <Modal
+        <Sheet
           visible={statusPickerVisible}
-          animationType="slide"
-          transparent
-          onRequestClose={() => setStatusPickerVisible(false)}
+          onClose={() => setStatusPickerVisible(false)}
+          title="Dating status"
         >
-          <View style={{ flex: 1, backgroundColor: 'rgba(31,27,22,0.45)' }}>
-            <Pressable style={{ flex: 1 }} onPress={() => setStatusPickerVisible(false)} />
-            <View
-              style={{
-                backgroundColor: colors.canvas,
-                borderTopLeftRadius: 24,
-                borderTopRightRadius: 24,
-                paddingTop: 14,
-                paddingBottom: insets.bottom + 24,
-              }}
-            >
-              <View
+          {STATUS_OPTIONS.map((opt) => {
+            const selected = currentStatus === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                onPress={() => !updateStatus.isPending && handleSelectStatus(opt.value)}
                 style={{
-                  alignSelf: 'center',
-                  width: 40,
-                  height: 4,
-                  borderRadius: 2,
-                  backgroundColor: LINE,
-                  marginBottom: 18,
-                }}
-              />
-              <Text
-                style={{
-                  fontFamily: 'DMSerifDisplay_400Regular',
-                  fontSize: 22,
-                  letterSpacing: -0.3,
-                  color: INK,
-                  paddingHorizontal: 20,
-                  marginBottom: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingVertical: 16,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: LINE,
+                  opacity: updateStatus.isPending ? 0.5 : 1,
                 }}
               >
-                Dating Status
-              </Text>
-              {STATUS_OPTIONS.map((opt) => {
-                const selected = currentStatus === opt.value;
-                return (
-                  <Pressable
-                    key={opt.value}
-                    onPress={() => !updateStatus.isPending && handleSelectStatus(opt.value)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingHorizontal: 20,
-                      paddingVertical: 16,
-                      borderTopWidth: StyleSheet.hairlineWidth,
-                      borderTopColor: LINE,
-                      opacity: updateStatus.isPending ? 0.5 : 1,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontSize: 16,
-                        fontWeight: selected ? '600' : '400',
-                        color: selected ? colors.leaf : INK,
-                      }}
-                    >
-                      {opt.label}
-                    </Text>
-                    {selected ? <Ionicons name="checkmark" size={20} color={colors.leaf} /> : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </Modal>
+                <Text
+                  style={{
+                    flex: 1,
+                    fontSize: 16,
+                    fontWeight: selected ? '600' : '400',
+                    color: selected ? colors.leaf : INK,
+                  }}
+                >
+                  {opt.label}
+                </Text>
+                {selected ? <Ionicons name="checkmark" size={20} color={colors.leaf} /> : null}
+              </Pressable>
+            );
+          })}
+        </Sheet>
 
         <Section title="Wingpeople">
           <Row label="Who can suggest profiles" detail="Wingpeople" />

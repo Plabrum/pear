@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { z } from 'zod';
 import { ScrollView, TextInput, View } from '@/lib/tw';
 import { cn } from '@/lib/cn';
-import { Sprout } from '@/components/ui/Sprout';
 import DateInput from '@/components/ui/DateInput';
-import { createForm, RootError, useFormSubmit } from '@/lib/forms';
+import { createTypedForm } from '@/lib/forms/typed-form';
 import { GENDERS } from '@/constants/enums';
 import { colors } from '@/constants/theme';
 import { updateMyProfile, createDatingProfile, switchToWinger } from '@/lib/api/actions';
@@ -17,12 +15,8 @@ type Gender = Database['public']['Enums']['gender'];
 
 const PRONOUNS = ['she/her', 'he/him', 'they/them'] as const;
 
-const basicsSchema = z.object({
-  chosenName: z.string().min(1, 'Enter your name'),
-  dateOfBirth: z.date({ message: 'Pick a date' }),
-  gender: z.enum(GENDERS),
-});
-const basicsForm = createForm(basicsSchema);
+type BasicsValues = { chosenName: string; dateOfBirth: Date; gender: Gender };
+const basicsForm = createTypedForm<BasicsValues>();
 
 export function BasicsStep({
   role,
@@ -79,8 +73,9 @@ export function BasicsStep({
         <View className="mt-[22px]" style={{ gap: 14 }}>
           <View>
             <MonoLabel>First name</MonoLabel>
-            <basicsForm.Field
+            <basicsForm.CustomField
               name="chosenName"
+              requiredMessage="Enter your name"
               render={({ value, onChange, invalid }) => (
                 <TextInput
                   value={value ?? ''}
@@ -99,8 +94,9 @@ export function BasicsStep({
           </View>
           <View>
             <MonoLabel>Birthday</MonoLabel>
-            <basicsForm.Field
+            <basicsForm.CustomField
               name="dateOfBirth"
+              requiredMessage="Pick a date"
               render={({ value, onChange }) => <DateInput value={value} onChange={onChange} />}
             />
           </View>
@@ -110,8 +106,9 @@ export function BasicsStep({
           </View>
           <View>
             <MonoLabel>Gender</MonoLabel>
-            <basicsForm.Field
+            <basicsForm.CustomField
               name="gender"
+              requiredMessage="Pick one"
               render={({ value, onChange }) => (
                 <ChipRow
                   options={GENDERS}
@@ -122,18 +119,8 @@ export function BasicsStep({
             />
           </View>
         </View>
-        <RootError />
       </ScrollView>
-      <BasicsCta />
+      <basicsForm.SubmitButton label="Continue" size="md" />
     </basicsForm.Form>
-  );
-}
-
-function BasicsCta() {
-  const { submit, isValid, isSubmitting } = useFormSubmit();
-  return (
-    <Sprout block size="md" onPress={submit} disabled={!isValid} loading={isSubmitting}>
-      Continue
-    </Sprout>
   );
 }
