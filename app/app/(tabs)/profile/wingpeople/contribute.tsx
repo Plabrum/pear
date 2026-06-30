@@ -11,7 +11,7 @@ import {
   useGetApiProfilesUserIdSuspense,
   getGetApiProfilesUserIdQueryKey,
 } from '@/lib/api/generated/profiles/profiles';
-import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
+import { pickAndResizePhoto } from '@/lib/photos';
 import { addPromptResponse } from '@/lib/api/actions';
 import { toastError } from '@/lib/api/error-toast';
 import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
@@ -179,12 +179,12 @@ function ContributeContent() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {approvedPhotos.map((photo) => (
             <View key={photo.id} style={{ width: '31.5%' }}>
-              <PhotoRect uri={getPhotoUrl(photo.storageUrl)} ratio={3 / 4} />
+              <PhotoRect uri={photo.storageUrl} ratio={3 / 4} />
             </View>
           ))}
           {myPendingPhotos.map((photo) => (
             <View key={photo.id} style={{ width: '31.5%', position: 'relative' }}>
-              <PhotoRect uri={getPhotoUrl(photo.storageUrl)} ratio={3 / 4} blur />
+              <PhotoRect uri={photo.storageUrl} ratio={3 / 4} blur />
               <View
                 style={{
                   ...StyleSheet.absoluteFill,

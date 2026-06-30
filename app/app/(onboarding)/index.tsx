@@ -34,8 +34,17 @@ export default function OnboardingScreen() {
   }
 
   function invalidateAndRoute(path: string) {
-    queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
-    queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
+    // Mark these stale without refetching: this screen reads both via Suspense, and a
+    // refetch racing the router.replace below would resolve into the unmounting screen
+    // (the "state update on an unmounted component" warning). They refetch on next read.
+    queryClient.invalidateQueries({
+      queryKey: getGetApiProfilesMeQueryKey(),
+      refetchType: 'none',
+    });
+    queryClient.invalidateQueries({
+      queryKey: getGetApiDatingProfilesMeQueryKey(),
+      refetchType: 'none',
+    });
     // The routing gate reads role + hasDatingProfile off the session query, so
     // refresh it too — otherwise a just-onboarded dater is bounced back here.
     queryClient.invalidateQueries({ queryKey: authMeQueryKey });

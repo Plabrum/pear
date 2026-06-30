@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Share } from 'react-native';
-import { router } from 'expo-router';
 import { ScrollView, Text, View } from '@/lib/tw';
 import { Sprout } from '@/components/ui/Sprout';
 import { FaceAvatar } from '@/components/ui/FaceAvatar';
 import { StepHeader } from '@/components/onboarding/chrome';
+import { InviteWingpersonSheet } from '@/components/wingpeople/InviteWingpersonSheet';
 
 export function WingInviteStep({ onFinish }: { onFinish: () => void }) {
+  const [inviteVisible, setInviteVisible] = useState(false);
+
   async function shareLink() {
     try {
       await Share.share({
@@ -14,11 +17,6 @@ export function WingInviteStep({ onFinish }: { onFinish: () => void }) {
     } catch {
       // user cancelled
     }
-  }
-
-  function fromContacts() {
-    onFinish();
-    router.replace('/(tabs)/profile/wingpeople' as any);
   }
 
   return (
@@ -47,7 +45,7 @@ export function WingInviteStep({ onFinish }: { onFinish: () => void }) {
             . Quality {'>'} quantity.
           </Text>
           <View style={{ gap: 8 }}>
-            <Sprout block size="md" onPress={fromContacts}>
+            <Sprout block size="md" onPress={() => setInviteVisible(true)}>
               From contacts
             </Sprout>
             <Sprout block size="md" variant="secondary" onPress={shareLink}>
@@ -62,6 +60,11 @@ export function WingInviteStep({ onFinish }: { onFinish: () => void }) {
       <Sprout block size="md" onPress={onFinish}>
         Finish setup
       </Sprout>
+
+      <InviteWingpersonSheet
+        visible={inviteVisible}
+        onClose={() => setInviteVisible(false)}
+      />
     </View>
   );
 }

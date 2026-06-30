@@ -4,7 +4,7 @@ import type { UseFormReturn } from 'react-hook-form';
 
 import type { OwnDatingProfile } from '@/lib/api/generated/model';
 import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
-import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
+import { pickAndResizePhoto } from '@/lib/photos';
 import { reorderPhoto } from '@/lib/api/actions';
 import { toastError } from '@/lib/api/error-toast';
 import { useActionExecutor } from '@/hooks/actions/use-action-executor';
@@ -136,7 +136,7 @@ export function PhotosTab({ form, data, onRefresh }: Props) {
                 style={{ borderRadius: 18, marginBottom: 10 }}
               >
                 <PhotoRect
-                  uri={getPhotoUrl(photo.storageUrl)}
+                  uri={photo.storageUrl}
                   ratio={4 / 3}
                   blur
                   style={{ borderRadius: 0 }}
@@ -188,7 +188,7 @@ export function PhotosTab({ form, data, onRefresh }: Props) {
             style={{ width: PHOTO_COL, aspectRatio: 3 / 4, position: 'relative' }}
           >
             <PhotoRect
-              uri={getPhotoUrl(photo.storageUrl)}
+              uri={photo.storageUrl}
               ratio={3 / 4}
               style={{ borderRadius: 14 }}
             />

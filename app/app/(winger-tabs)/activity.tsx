@@ -8,7 +8,6 @@ import { Card } from '@/components/ui/Card';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 import { cn } from '@/lib/cn';
 import { relativeTime } from '@/lib/time';
-import { getPhotoUrl } from '@/lib/photos';
 import { useGetApiDecisionsMySuggestionsSuspense } from '@/lib/api/generated/decisions/decisions';
 import { useGetApiPhotosSuggestedSuspense } from '@/lib/api/generated/photos/photos';
 import { useGetApiPromptResponsesMeSuspense } from '@/lib/api/generated/prompts/prompts';
@@ -165,7 +164,7 @@ function PhotosTab() {
     <View style={{ gap: 8 }}>
       {data.map((item: SuggestedPhoto) => {
         const meta = photoMeta(item);
-        const photoUrl = getPhotoUrl(item.storageUrl);
+        const photoUrl = item.storageUrl;
         return (
           <ActivityCard key={item.id} muted={item.status === 'not_accepted'}>
             <View className="flex-row gap-3 items-start">

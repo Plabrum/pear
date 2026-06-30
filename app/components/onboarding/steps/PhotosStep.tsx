@@ -10,7 +10,7 @@ import { colors } from '@/constants/theme';
 import { getApiDatingProfilesMe } from '@/lib/api/generated/profiles/profiles';
 import { deletePhoto } from '@/lib/api/actions';
 import { useUploadProfilePhoto } from '@/hooks/use-upload-profile-photo';
-import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
+import { pickAndResizePhoto } from '@/lib/photos';
 import { toastError } from '@/lib/api/error-toast';
 import { StepHeader } from '@/components/onboarding/chrome';
 
@@ -25,7 +25,7 @@ export function PhotosStep({ dpId, onContinue }: { dpId: string | null; onContin
     if (!data) return;
     setPhotos(
       data.photos.flatMap((p) => {
-        const uri = getPhotoUrl(p.storageUrl);
+        const uri = p.storageUrl;
         return uri ? [{ id: p.id, uri }] : [];
       })
     );

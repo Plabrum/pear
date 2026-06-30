@@ -11,7 +11,7 @@ import {
   useGetApiProfilesUserIdSuspense,
   getGetApiProfilesUserIdQueryKey,
 } from '@/lib/api/generated/profiles/profiles';
-import { getPhotoUrl, pickAndResizePhoto } from '@/lib/photos';
+import { pickAndResizePhoto } from '@/lib/photos';
 import { useActionExecutor } from '@/hooks/actions/use-action-executor';
 import { useActionFormRenderer } from '@/hooks/actions/use-action-form-renderer';
 import type { ActionDTO } from '@/lib/actions/types';
@@ -119,12 +119,12 @@ function FriendDetailContent() {
           <View className="flex-row flex-wrap gap-2 px-5 mb-4">
             {approvedPhotos.map((photo) => (
               <View key={photo.id} style={{ width: PHOTO_COL }}>
-                <PhotoRect uri={getPhotoUrl(photo.storageUrl)} ratio={4 / 5} />
+                <PhotoRect uri={photo.storageUrl} ratio={4 / 5} />
               </View>
             ))}
             {myPendingPhotos.map((photo) => (
               <View key={photo.id} style={{ width: PHOTO_COL, position: 'relative' }}>
-                <PhotoRect uri={getPhotoUrl(photo.storageUrl)} ratio={4 / 5} blur />
+                <PhotoRect uri={photo.storageUrl} ratio={4 / 5} blur />
                 <View className="absolute bottom-2 left-0 right-0 items-center">
                   <View
                     className="rounded-full px-3 py-1"
