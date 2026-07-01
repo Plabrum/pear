@@ -30,13 +30,13 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>pear</string>
-          <string>com.plabrum.wingmate</string>
+          <string>com.plabrum.pear</string>
         </array>
       </dict>
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>exp+wingmate</string>
+          <string>exp+pear</string>
         </array>
       </dict>
     </array>
