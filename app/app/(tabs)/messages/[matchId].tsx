@@ -35,7 +35,7 @@ function ChatHeader({ name, isOnline }: ChatHeaderProps) {
       }}
     >
       <Pressable
-        onPress={() => router.dismiss()}
+        onPress={() => router.back()}
         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         style={{ padding: 4, marginLeft: -4 }}
       >

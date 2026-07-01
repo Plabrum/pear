@@ -38,7 +38,14 @@ export function MatchSheet({ match, visible, onClose }: MatchSheetProps) {
           size="lg"
           onPress={() => {
             onClose();
-            router.push(`/(tabs)/messages/${match.matchId}` as never);
+            router.push({
+              pathname: '/(tabs)/messages/[matchId]',
+              params: {
+                matchId: match.matchId,
+                otherName: other.chosenName ?? '',
+                otherUserId: other.id,
+              },
+            } as never);
           }}
         >
           {match.hasMessages ? 'Open conversation' : 'Start conversation'}

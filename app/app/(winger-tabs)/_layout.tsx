@@ -15,13 +15,6 @@ export default function WingerTabLayout() {
         }}
       />
       <Tabs.Screen
-        name="scout"
-        options={{
-          title: 'Scout',
-          tabBarIcon: ({ color }) => <Ionicons name="albums-outline" size={22} color={color} />,
-        }}
-      />
-      <Tabs.Screen
         name="activity"
         options={{
           title: 'Activity',

@@ -15,10 +15,12 @@ import random
 import sys
 from pathlib import Path
 
+import httpx
 from faker import Faker
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import config
 from app.domain.dating_profiles.enums import City, Interest, Religion
 from app.domain.decisions.enums import DecisionState
 from app.domain.profiles.enums import Gender, UserRole
@@ -26,6 +28,9 @@ from app.domain.profiles.models import Profile
 from app.domain.prompts.models import PromptTemplate
 from app.platform.auth.enums import AuthProvider
 from app.platform.auth.models import AuthIdentity
+from app.platform.media.client import BaseMediaClient, build_media_client
+from app.platform.media.models import Media
+from app.platform.media.service import build_media_key
 
 logger = logging.getLogger(__name__)
 _fake = Faker()
@@ -58,6 +63,11 @@ _NUM_WINGERS = 3
 _PROMPTS_PER_PROFILE = 3
 _PHOTOS_PER_PROFILE = 2
 
+# The discover feed is same-city only (DatingProfile.city == viewer.city), so the
+# whole demo pool lives in one city — otherwise random per-profile cities split the
+# dev user's feed down to a handful of candidates and discover looks empty.
+_SEED_CITY = City.NEW_YORK
+
 
 def _interested_in(gender: Gender) -> list[Gender]:
     match gender:
@@ -87,20 +97,56 @@ def _first_name(gender: Gender) -> str:
 
 
 def _portrait_url(gender: Gender, index: int) -> str:
-    """A deterministic, gender-matched portrait.
+    """A high-res, gender-matched portrait from xsgames.co.
 
-    randomuser.me serves 0–99 portraits per `men`/`women` pool — unlike pravatar these
-    are split by presented gender, so the face matches the profile's gender. Non-binary
-    profiles alternate pools deterministically by index.
+    `avatar.php?g=male|female` serves a large AI-generated face matched to the
+    requested gender. The endpoint returns a random face per request, so we append
+    a per-profile cache-buster (`&seed=<index>`) to keep distinct daters distinct.
+    Non-binary profiles alternate gender deterministically by index.
     """
     match gender:
         case Gender.MALE:
-            pool = "men"
+            g = "male"
         case Gender.FEMALE:
-            pool = "women"
+            g = "female"
         case Gender.NON_BINARY:
-            pool = "men" if index % 2 == 0 else "women"
-    return f"https://randomuser.me/api/portraits/{pool}/{index % 100}.jpg"
+            g = "male" if index % 2 == 0 else "female"
+    return f"https://xsgames.co/randomusers/avatar.php?g={g}&seed={index}"
+
+
+async def _seed_portrait_media(
+    session: AsyncSession,
+    *,
+    owner_id: int,
+    gender: Gender,
+    index: int,
+    media_client: BaseMediaClient,
+    http: httpx.AsyncClient,
+) -> Media:
+    """Download a high-res gendered portrait and store its bytes in object storage,
+    returning a READY Media that points at the stored key.
+
+    The bytes are fetched once and persisted, so the stored face is stable even though
+    the source endpoint returns a random portrait per request. On any network failure
+    we fall back to storing the source URL as the key — `LocalMediaClient` serves that
+    by reference, so seeding still works offline.
+    """
+    url = _portrait_url(gender, index)
+    key = build_media_key(owner_id, "photo.jpg")
+    try:
+        resp = await http.get(url, follow_redirects=True)
+        resp.raise_for_status()
+        await media_client.upload(key, resp.content, content_type="image/jpeg")
+    except httpx.HTTPError as exc:
+        logger.warning("[seed] portrait fetch failed (%s); falling back to URL by reference", exc)
+        key = url
+
+    media = await MediaFactory.create_async(session, owner_id=owner_id, file_key=key)
+    # Bytes live under `key` itself (a .jpg), so point the servable key there rather
+    # than the factory's default `.webp` processed key. A URL fallback is served verbatim.
+    if not key.startswith("http"):
+        media.processed_key = key
+    return media
 
 
 async def _identify(session: AsyncSession, profile: Profile, email: str) -> None:
@@ -114,6 +160,8 @@ async def _make_dater(
     *,
     email: str,
     templates: list[PromptTemplate],
+    media_client: BaseMediaClient,
+    http: httpx.AsyncClient,
     gender: Gender | None = None,
     index: int = 0,
     with_photos: bool = True,
@@ -135,7 +183,7 @@ async def _make_dater(
         interested_gender=_interested_in(gender),
         religion=random.choice(list(Religion)),
         interests=random.sample(list(Interest), k=random.randint(3, 5)),
-        city=random.choice(list(City)),
+        city=_SEED_CITY,
     )
 
     for template in random.sample(templates, k=min(_PROMPTS_PER_PROFILE, len(templates))):
@@ -148,10 +196,13 @@ async def _make_dater(
 
     if with_photos:
         for order in range(_PHOTOS_PER_PROFILE):
-            media = await MediaFactory.create_async(
+            media = await _seed_portrait_media(
                 session,
                 owner_id=profile.id,
-                file_key=_portrait_url(gender, index * _PHOTOS_PER_PROFILE + order),
+                gender=gender,
+                index=index * _PHOTOS_PER_PROFILE + order,
+                media_client=media_client,
+                http=http,
             )
             await ProfilePhotoFactory.create_async(
                 session,
@@ -174,16 +225,27 @@ async def seed_dev_fixtures(session: AsyncSession) -> Profile:
     if not templates:
         raise RuntimeError("No prompt_templates found — run `just db-upgrade` first (templates ship in a migration).")
 
-    # ── Dev user (logged-in-able as dev@local.test via the magic-link flow) ──────
-    dev = await _make_dater(session, email=DEV_EMAIL, templates=templates, gender=Gender.MALE)
-    logger.info("Created dev user (id=%s, login via magic link to %s)", dev.id, DEV_EMAIL)
+    media_client = build_media_client(config)
+    async with httpx.AsyncClient(timeout=30.0) as http:
+        # ── Dev user (logged-in-able as dev@local.test via the magic-link flow) ──────
+        dev = await _make_dater(
+            session, email=DEV_EMAIL, templates=templates, gender=Gender.MALE, media_client=media_client, http=http
+        )
+        logger.info("Created dev user (id=%s, login via magic link to %s)", dev.id, DEV_EMAIL)
 
-    # ── 50 daters, faker-generated ───────────────────────────────────────────────
-    daters: list[Profile] = []
-    for i in range(_NUM_DATERS):
-        dater = await _make_dater(session, email=f"seed.dater.{i}{SEED_EMAIL_DOMAIN}", templates=templates, index=i)
-        daters.append(dater)
-    logger.info("Created %d daters", len(daters))
+        # ── 50 daters, faker-generated ───────────────────────────────────────────────
+        daters: list[Profile] = []
+        for i in range(_NUM_DATERS):
+            dater = await _make_dater(
+                session,
+                email=f"seed.dater.{i}{SEED_EMAIL_DOMAIN}",
+                templates=templates,
+                index=i,
+                media_client=media_client,
+                http=http,
+            )
+            daters.append(dater)
+        logger.info("Created %d daters", len(daters))
 
     # ── Likes-you feed: half the daters approve the dev user (no reciprocation, so
     #    they surface as incoming likes rather than matches) ──────────────────────

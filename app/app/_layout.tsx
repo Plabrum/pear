@@ -23,6 +23,7 @@ import {
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, useSession } from '@/context/auth';
+import { getAuthGateStatus } from '@/lib/auth-session';
 import { queryClient } from '@/lib/queryClient';
 import { registerPushToken } from '@/lib/push';
 import Splash from '@/components/ui/Splash';
@@ -44,14 +45,10 @@ function AppShell() {
     if (session?.user.id) registerPushToken(session.user.id);
   }, [session?.user.id]);
 
-  // Gate inputs come entirely off the single session query — no routing fetches.
-  const authed = !!session;
-  const role = session?.user.role ?? null;
-  const needsOnboarding =
-    authed && (!session.user.chosenName || (!session.hasDatingProfile && role !== 'winger'));
-  const onboarded = authed && !needsOnboarding;
-  // `role` is the single source of current mode — "winging" is just role === winger.
-  const isWinger = role === 'winger';
+  // The auth ladder — single source of truth for "what does this session
+  // resolve to", shared with app/magic-link.tsx's post-verify redirect so the
+  // two can never disagree.
+  const status = getAuthGateStatus(session);
 
   // One-shot winger-invite handoff. The deep link sets the in-memory intent
   // while logged out; once the user is authenticated, onboarded, and in dater
@@ -60,11 +57,11 @@ function AppShell() {
   // an effect-time `router.replace` is mount-safe — unlike a render-time
   // <Redirect>, which raced the Stack and caused the flicker/warnings.
   useEffect(() => {
-    if (onboarded && !isWinger && peekPendingWingerInvite()) {
+    if (status === 'dater' && peekPendingWingerInvite()) {
       clearPendingWingerInvite();
       router.replace('/(tabs)/profile/wingpeople');
     }
-  }, [onboarded, isWinger, router]);
+  }, [status, router]);
 
   // Declarative auth gate via Stack.Protected — mirrors the routing table in
   // CLAUDE.md (auth -> onboarding -> winger/dater). When a route's guard is
@@ -73,19 +70,19 @@ function AppShell() {
   // utility/deep-link routes carry no guard — always available.
   return (
     <Stack screenOptions={{ animation: 'none' }}>
-      <Stack.Protected guard={!authed}>
+      <Stack.Protected guard={status === 'unauthenticated'}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       </Stack.Protected>
 
-      <Stack.Protected guard={authed && needsOnboarding}>
+      <Stack.Protected guard={status === 'onboarding'}>
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
       </Stack.Protected>
 
-      <Stack.Protected guard={onboarded && isWinger}>
+      <Stack.Protected guard={status === 'winger'}>
         <Stack.Screen name="(winger-tabs)" options={{ headerShown: false }} />
       </Stack.Protected>
 
-      <Stack.Protected guard={onboarded && !isWinger}>
+      <Stack.Protected guard={status === 'dater'}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack.Protected>
 

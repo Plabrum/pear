@@ -35,3 +35,17 @@ export const sessionQueryOptions = {
   queryFn: fetchSession,
   staleTime: Infinity,
 } as const;
+
+// The auth ladder. Every screen that needs to know "what does this session
+// resolve to" — app/_layout.tsx's Stack.Protected guards, app/magic-link.tsx's
+// post-verify redirect — switches on this single status instead of
+// re-deriving onboarding/role booleans inline.
+export type AuthGateStatus = 'unauthenticated' | 'onboarding' | 'winger' | 'dater';
+
+export function getAuthGateStatus(session: Session | null): AuthGateStatus {
+  if (!session) return 'unauthenticated';
+  const needsOnboarding =
+    !session.user.chosenName || (!session.hasDatingProfile && session.user.role !== 'winger');
+  if (needsOnboarding) return 'onboarding';
+  return session.user.role === 'winger' ? 'winger' : 'dater';
+}

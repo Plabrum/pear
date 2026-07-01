@@ -2,7 +2,10 @@ import { useRef } from 'react';
 
 import { useSwipeDeck } from '@/hooks/use-swipe-deck';
 
-export type LikeResult = 'match' | 'liked' | 'error';
+export type LikeResult =
+  | { kind: 'match'; matchId: string }
+  | { kind: 'liked' }
+  | { kind: 'error' };
 
 type Params = {
   /** Restrict the feed to profiles who already liked the dater. */
@@ -39,12 +42,12 @@ export function useDiscoverDeck({ likesYouOnly, handPickedOnly, cacheKeySuffix }
 
   async function like(): Promise<LikeResult> {
     const c = deck.currentCard;
-    if (!c || busyRef.current) return 'error';
+    if (!c || busyRef.current) return { kind: 'error' };
     busyRef.current = true;
     const res = await deck.run(c, 'like');
     busyRef.current = false;
-    if (!res) return 'error';
-    return res.created_id != null ? 'match' : 'liked';
+    if (!res) return { kind: 'error' };
+    return res.created_id != null ? { kind: 'match', matchId: res.created_id } : { kind: 'liked' };
   }
 
   async function pass(): Promise<void> {

@@ -4,6 +4,7 @@ from typing import Any
 
 from alembic_utils.pg_policy import PGPolicy
 
+from app.domain.decisions.enums import DecisionState
 from app.platform.base.models import BaseDBModel
 
 # Global registry of RLS policies — consumed by `alembic/env.py` (register_entities)
@@ -89,6 +90,34 @@ class ViaMatch(Predicate):
         return (
             f"EXISTS (SELECT 1 FROM public.matches m WHERE m.id = {table}.{self.col} "
             f"AND public.current_user_id() IN (m.user_a_id, m.user_b_id))"
+        )
+
+
+class MutualMatchInsert(Predicate):
+    """Anti-forgery floor for a self-formed `matches` row.
+
+    Authorizes a participant to insert the pair's match ONLY when both directions
+    of their decision are 'approved'. This replaces the old `INSERT: System` rule:
+    because RLS itself rejects a forged (non-mutual, or non-participant) pairing,
+    the match can be formed in-request — the action no longer needs the system-mode
+    escape, and can return the real id instead of a sentinel.
+    """
+
+    # The DB literal the decisions `state` TEXT column actually holds for "approved".
+    # (TextEnum stores `.name`, so this is "APPROVED" — see rls_functions._ACTIVE_*.)
+    _APPROVED = DecisionState.APPROVED.name
+
+    _approved = (
+        "EXISTS (SELECT 1 FROM public.decisions d "
+        "WHERE d.actor_id = {actor} AND d.recipient_id = {recipient} AND d.state = '{state}')"
+    )
+
+    def sql(self, table: str) -> str:
+        a, b = f"{table}.user_a_id", f"{table}.user_b_id"
+        return (
+            f"public.current_user_id() IN ({a}, {b}) "
+            f"AND {self._approved.format(actor=a, recipient=b, state=self._APPROVED)} "
+            f"AND {self._approved.format(actor=b, recipient=a, state=self._APPROVED)}"
         )
 
 
@@ -190,6 +219,7 @@ __all__ = [
     "RLS_POLICY_REGISTRY",
     "Anyone",
     "Authenticated",
+    "MutualMatchInsert",
     "Owner",
     "OwnerOrWinger",
     "Participants",

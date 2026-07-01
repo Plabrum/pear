@@ -14,6 +14,7 @@ import {
 } from '@/lib/api/generated/profiles/profiles';
 import { switchToWinger, switchToDater, pauseDating, resumeDating } from '@/lib/api/actions';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
+import { authMeQueryKey } from '@/lib/auth-session';
 import { View, Text, ScrollView, Pressable, SafeAreaView } from '@/lib/tw';
 import { Sheet } from '@/components/ui/Sheet';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
@@ -118,25 +119,40 @@ function SettingsScreenInner() {
   const statusDetail = currentStatus ? STATUS_LABEL[currentStatus] : undefined;
 
   const updateStatus = useMutation({
-    mutationFn: async (target: 'open' | 'break' | 'winging') => {
+    // Returns whether the profile role (and therefore the tab shell) changed, so
+    // onSuccess can dismiss Settings and drop the user into the new shell.
+    mutationFn: async (target: 'open' | 'break' | 'winging'): Promise<{ roleChanged: boolean }> => {
       if (!profile) throw new Error('No profile');
       if (target === 'winging') {
-        if (!isWinger) await switchToWinger(profile.id);
-        return;
+        if (!isWinger) {
+          await switchToWinger(profile.id);
+          return { roleChanged: true };
+        }
+        return { roleChanged: false };
       }
       // target is open|break — first leave winger mode, then set the dating status.
+      const roleChanged = isWinger;
       if (isWinger) await switchToDater(profile.id);
-      if (!datingProfile) return;
-      if (target === 'break' && datingProfile.datingStatus !== 'break') {
-        await pauseDating(datingProfile.id);
+      if (datingProfile) {
+        if (target === 'break' && datingProfile.datingStatus !== 'break') {
+          await pauseDating(datingProfile.id);
+        }
+        if (target === 'open' && datingProfile.datingStatus !== 'open') {
+          await resumeDating(datingProfile.id);
+        }
       }
-      if (target === 'open' && datingProfile.datingStatus !== 'open') {
-        await resumeDating(datingProfile.id);
-      }
+      return { roleChanged };
     },
-    onSuccess: () => {
+    onSuccess: ({ roleChanged }) => {
       queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
       queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
+      // Refetch the session so the routing gate re-evaluates role and flips the
+      // tab shell (dater ↔ winger) immediately.
+      queryClient.invalidateQueries({ queryKey: authMeQueryKey });
+      // Settings sits on top of the tab shell as a root route, so a role switch
+      // swaps the shell underneath without the user seeing it. Dismiss Settings
+      // so they land in the freshly-swapped tabs.
+      if (roleChanged) router.back();
     },
     onError: (err) => toastError(err, "Couldn't update dating status. Try again."),
     onSettled: () => setStatusPickerVisible(false),

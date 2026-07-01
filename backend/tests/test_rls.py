@@ -75,6 +75,61 @@ async def test_dater_sees_own_match_only(graph: DomainGraph, acting_as: ActingAs
         assert await _ids(s, Match) == set()
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# matches INSERT — MutualMatchInsert (in-request match formation, no system mode)
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+async def test_participant_forms_match_on_mutual(
+    graph: DomainGraph, acting_as: ActingAs, db_session: AsyncSession
+) -> None:
+    """matches INSERT WITH CHECK passes for a participant once BOTH sides approved.
+
+    Seed dater_a <-> dater_c approving each other (no match yet, system mode), then
+    act AS dater_a and insert the ordered row: the policy's two `decisions` EXISTS
+    checks are both satisfied under dater_a's own scope, so the insert succeeds.
+    """
+    db_session.add_all(
+        [
+            Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, state=DecisionState.APPROVED),
+            Decision(actor_id=graph.dater_c.id, recipient_id=graph.dater_a.id, state=DecisionState.APPROVED),
+        ]
+    )
+    await db_session.flush()
+
+    lo, hi = sorted([graph.dater_a.id, graph.dater_c.id])
+    async with acting_as(graph.dater_a.id) as s:
+        s.add(Match(user_a_id=lo, user_b_id=hi))
+        await s.flush()  # WITH CHECK passes -> no error.
+
+
+async def test_participant_cannot_form_match_when_not_mutual(
+    graph: DomainGraph, acting_as: ActingAs, db_session: AsyncSession
+) -> None:
+    """matches INSERT WITH CHECK denies a participant when only ONE side approved.
+
+    Only dater_a -> dater_c is approved; the reverse EXISTS fails, so dater_a's
+    attempt to form the pair's match is rejected by the policy.
+    """
+    db_session.add(Decision(actor_id=graph.dater_a.id, recipient_id=graph.dater_c.id, state=DecisionState.APPROVED))
+    await db_session.flush()
+
+    lo, hi = sorted([graph.dater_a.id, graph.dater_c.id])
+    async with acting_as(graph.dater_a.id) as s:
+        await _assert_rls_denies_insert(s, "matches", {"id": fake_id(), "user_a_id": lo, "user_b_id": hi})
+
+
+async def test_non_participant_cannot_forge_match(graph: DomainGraph, acting_as: ActingAs) -> None:
+    """matches INSERT WITH CHECK denies a non-participant forging a pairing.
+
+    dater_c is neither party to (dater_a, dater_b), so the `current_user_id() IN
+    (user_a_id, user_b_id)` clause fails regardless of the pair's decision state.
+    """
+    lo, hi = sorted([graph.dater_a.id, graph.dater_b.id])
+    async with acting_as(graph.dater_c.id) as s:
+        await _assert_rls_denies_insert(s, "matches", {"id": fake_id(), "user_a_id": lo, "user_b_id": hi})
+
+
 async def test_dater_sees_own_messages_only(graph: DomainGraph, acting_as: ActingAs) -> None:
     """messages policy: visible only inside a match you participate in."""
     async with acting_as(graph.dater_a.id) as s:

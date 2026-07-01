@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { router } from 'expo-router';
 
 import { View } from '@/lib/tw';
 import type { SwipeProfile, WingingForRow } from '@/lib/api/generated/model';
@@ -33,13 +34,27 @@ export function DiscoverDeck({
     handPickedOnly,
     cacheKeySuffix,
   });
-  const [matchCard, setMatchCard] = useState<SwipeProfile | null>(null);
+  const [match, setMatch] = useState<{ card: SwipeProfile; matchId: string } | null>(null);
 
   async function handleLike() {
     if (!card) return;
     const decidedCard = card;
     const result = await like();
-    if (result === 'match') setMatchCard(decidedCard);
+    if (result.kind === 'match') setMatch({ card: decidedCard, matchId: result.matchId });
+  }
+
+  function openMatchChat() {
+    if (!match) return;
+    const { card: matchedCard, matchId } = match;
+    setMatch(null);
+    router.push({
+      pathname: '/(tabs)/messages/[matchId]',
+      params: {
+        matchId,
+        otherName: matchedCard.chosenName,
+        otherUserId: matchedCard.userId,
+      },
+    } as never);
   }
 
   if (card == null) {
@@ -57,11 +72,11 @@ export function DiscoverDeck({
           wingingFor={wingingFor}
         />
       </View>
-      {matchCard && (
+      {match && (
         <MatchOverlay
-          card={matchCard}
-          onClose={() => setMatchCard(null)}
-          onMessage={() => setMatchCard(null)}
+          card={match.card}
+          onClose={() => setMatch(null)}
+          onMessage={openMatchChat}
         />
       )}
     </>

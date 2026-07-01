@@ -38,7 +38,6 @@ const DATER_TABS: TabDef[] = [
 // renders against real screens.
 const WINGER_TABS: TabDef[] = [
   { route: 'friends', label: 'Friends', Icon: UserIcon },
-  { route: 'scout', label: 'Scout', Icon: CardsIcon },
   { route: 'activity', label: 'Activity', Icon: SparkleIcon },
   { route: 'me', label: 'Me', Icon: PearIcon, fillWhenActive: true },
 ];

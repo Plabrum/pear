@@ -26,6 +26,7 @@ export default function TabLayout() {
         options={{
           title: 'Messages',
           tabBarIcon: ({ color }) => <Ionicons name="chatbubble-outline" size={22} color={color} />,
+          popToTopOnBlur: true,
         }}
       />
       <Tabs.Screen

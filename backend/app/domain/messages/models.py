@@ -6,13 +6,15 @@ from app.platform.base.rls import Owner, RLSScopedMixin, ViaMatch
 from app.utils.sqids import Sqid, SqidType
 
 
-# Read only within a match you participate in. Writes are sender-owned (INSERT/UPDATE);
-# match participation on send is enforced by the SendMessage action (is_available).
+# Read only within a match you participate in. INSERT is sender-owned (match
+# participation on send is enforced by the SendMessage action's is_available).
+# UPDATE is match-participant-scoped, not sender-owned: marking a message read is
+# done by its *recipient*, not its sender.
 class Message(
     BaseDBModel,
     RLSScopedMixin(
         read=ViaMatch("match_id"),
-        edit={"INSERT": Owner("sender_id"), "UPDATE": Owner("sender_id")},
+        edit={"INSERT": Owner("sender_id"), "UPDATE": ViaMatch("match_id")},
     ),
 ):
     __tablename__ = "messages"

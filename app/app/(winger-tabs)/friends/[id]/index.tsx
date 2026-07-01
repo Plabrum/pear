@@ -91,7 +91,7 @@ function FriendDetailContent() {
             <Sprout
               block
               size="md"
-              onPress={() => router.push(`/(winger-tabs)/scout/${daterId}` as any)}
+              onPress={() => router.push(`/(winger-tabs)/friends/${daterId}/scout` as any)}
             >
               Scout for {firstName}
             </Sprout>

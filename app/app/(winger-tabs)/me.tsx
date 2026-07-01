@@ -82,7 +82,7 @@ function MeContent() {
             {wingingForCount} {wingingForCount === 1 ? 'friend trusts' : 'friends trust'} your taste
           </Text>
           <Text className="text-surface" style={{ fontSize: 12.5, opacity: 0.7, marginTop: 6 }}>
-            Send picks from Scout. Track replies in Activity.
+            Send picks from Friends. Track replies in Activity.
           </Text>
         </View>
       </View>

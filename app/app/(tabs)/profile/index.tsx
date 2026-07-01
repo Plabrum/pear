@@ -7,12 +7,9 @@ import { useAuth } from '@/context/auth';
 import {
   useGetApiProfilesMeSuspense,
   useGetApiDatingProfilesMeSuspense,
-  getGetApiProfilesMeQueryKey,
   getGetApiDatingProfilesMeQueryKey,
   getApiDatingProfilesMe,
 } from '@/lib/api/generated/profiles/profiles';
-import { switchToDater } from '@/lib/api/actions';
-import { toastError } from '@/lib/api/error-toast';
 import type { OwnDatingProfile } from '@/lib/api/generated/model';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
 import { View, Text, Pressable, SafeAreaView } from '@/lib/tw';
@@ -20,7 +17,6 @@ import { TextTabBar } from '@/components/ui/TextTabBar';
 import { WingStack } from '@/components/ui/WingStack';
 import { Sprout } from '@/components/ui/Sprout';
 import { AvatarPicker } from '@/components/ui/AvatarPicker';
-import { Card } from '@/components/ui/Card';
 import { SettingsIcon } from '@/components/ui/icons';
 import ScreenSuspense from '@/components/ui/ScreenSuspense';
 
@@ -79,12 +75,10 @@ function WingerView({
   name,
   userId,
   avatarUrl,
-  banner,
 }: {
   name: string | null;
   userId: string;
   avatarUrl: string | null;
-  banner?: { title: string; sub: string; cta: string; onPress: () => void };
 }) {
   const router = useRouter();
   return (
@@ -99,22 +93,6 @@ function WingerView({
       <Text className="text-ink-dim" style={{ fontSize: 13, marginTop: 4 }}>
         Winger
       </Text>
-
-      {banner ? (
-        <Card style={{ marginTop: 28, padding: 16, borderRadius: 18, width: '100%' }}>
-          <Text className="text-ink" style={{ fontSize: 14, fontWeight: '600' }}>
-            {banner.title}
-          </Text>
-          <Text className="text-ink-dim" style={{ fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>
-            {banner.sub}
-          </Text>
-          <View style={{ marginTop: 12 }}>
-            <Sprout block size="sm" onPress={banner.onPress}>
-              {banner.cta}
-            </Sprout>
-          </View>
-        </Card>
-      ) : null}
 
       <View style={{ marginTop: 16, width: '100%' }}>
         <Sprout
@@ -157,18 +135,8 @@ function ProfileScreenInner() {
   };
 
   // ── Role = winger (this includes a dater who switched to "just winging" — their
-  //    dating profile is kept but hidden until they switch back) ────────────────
+  //    dating profile is kept but hidden until they switch back via Settings) ────
   if (profile?.role === 'winger') {
-    const handleSwitchToDater = async () => {
-      try {
-        await switchToDater(userId);
-        queryClient.invalidateQueries({ queryKey: getGetApiProfilesMeQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getGetApiDatingProfilesMeQueryKey() });
-      } catch (err) {
-        toastError(err, "Couldn't switch profile. Try again.");
-      }
-    };
-
     return (
       <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
         <ProfileHeader />
@@ -176,14 +144,6 @@ function ProfileScreenInner() {
           name={profile.chosenName}
           userId={userId}
           avatarUrl={profile.avatarUrl ?? null}
-          banner={{
-            title: datingProfile ? "You're in winging mode" : 'Want to start dating too?',
-            sub: datingProfile
-              ? 'Resume dating to show your profile again.'
-              : 'Set up a dater profile and start swiping.',
-            cta: datingProfile ? 'Resume dating' : 'Start dating',
-            onPress: handleSwitchToDater,
-          }}
         />
       </SafeAreaView>
     );
@@ -252,7 +212,7 @@ function ProfileScreenInner() {
         active={activeTab}
         setActive={setActiveTab}
       />
-      {activeTab === 0 && <AboutMeTab form={form} data={datingProfile} />}
+      {activeTab === 0 && <AboutMeTab data={datingProfile} />}
       {activeTab === 1 && <PhotosTab form={form} data={datingProfile} onRefresh={handleRefresh} />}
       {activeTab === 2 && <PromptsTab form={form} onRefresh={handleRefresh} />}
     </SafeAreaView>

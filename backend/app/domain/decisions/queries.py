@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from sqlalchemy import and_, desc, exists, or_, select
+from typing import Any
+
+from sqlalchemy import and_, desc, exists, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -14,7 +16,7 @@ from app.domain.matches.models import Match
 from app.domain.profiles.models import Profile
 from app.platform.state_machine.machine import StateMachineService
 from app.platform.state_machine.roles import Actor
-from app.utils.sqids import Sqid
+from app.utils.sqids import Sqid, SqidType
 
 # ── Decision writes ───────────────────────────────────────────────────────────
 
@@ -117,6 +119,49 @@ async def both_sides_approved(db: AsyncSession, user_a: Sqid, user_b: Sqid) -> b
     ).all()
     pairs = {(a, r) for a, r in rows}
     return (user_a, user_b) in pairs and (user_b, user_a) in pairs
+
+
+async def form_match_if_mutual(db: AsyncSession, user_a: Sqid, user_b: Sqid) -> Sqid | None:
+    """Atomically form the pair's match iff both directions are 'approved'.
+
+    A single guarded `INSERT ... SELECT`: the mutual-approved check and the row
+    creation are one statement, so whichever like commits second sees both
+    approvals and forms the row — closing the check-then-insert race. A genuine
+    duplicate (both likes racing, or a re-like of an existing match) loses on the
+    `unique_match` constraint and is swallowed by `ON CONFLICT DO NOTHING`.
+
+    Returns the new match id only when THIS call formed it; `None` when the pair
+    isn't (yet) mutual or a match already existed. The `matches_insert` RLS floor
+    (`MutualMatchInsert`) independently re-checks the same condition, so even this
+    guarded insert can't forge a non-mutual pairing.
+    """
+    lo, hi = (user_a, user_b) if user_a < user_b else (user_b, user_a)
+
+    def _approved(actor: Sqid, recipient: Sqid) -> Any:
+        return exists(
+            select(Decision.id).where(
+                Decision.actor_id == actor,
+                Decision.recipient_id == recipient,
+                Decision.state == DecisionState.APPROVED,
+            )
+        )
+
+    # `SELECT :lo, :hi WHERE EXISTS(lo->hi approved) AND EXISTS(hi->lo approved)`
+    # yields the one ordered pair row only when mutual, else zero rows.
+    mutual_pair = select(
+        literal(int(lo), type_=SqidType()),
+        literal(int(hi), type_=SqidType()),
+    ).where(_approved(lo, hi), _approved(hi, lo))
+
+    stmt = (
+        pg_insert(Match)
+        .from_select(["user_a_id", "user_b_id"], mutual_pair)
+        .on_conflict_do_nothing(constraint="unique_match")
+        .returning(Match.id)
+    )
+    inserted = (await db.execute(stmt)).scalar_one_or_none()
+    await db.flush()
+    return inserted
 
 
 # ── Authorization + push lookups ──────────────────────────────────────────────

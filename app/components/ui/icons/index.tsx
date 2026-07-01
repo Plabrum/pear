@@ -3,6 +3,7 @@
 // Colors come from design tokens via @/constants/theme (escape-hatch use:
 // SVG stroke/fill props can't take className).
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Feather from '@expo/vector-icons/Feather';
 
 import { colors } from '@/constants/theme';
 import { PearMark } from '@/components/ui/PearMark';
@@ -112,17 +113,7 @@ export function SendIcon({ color = colors.ink, size = 18 }: IconProps) {
 }
 
 export function SettingsIcon({ color = colors.inkMid, size = 16 }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" stroke={color} strokeWidth={1.6} />
-      <Path
-        d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.5-2-3.5-2.4.8a7.5 7.5 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7.5 7.5 0 0 0-1.7 1L6.6 6 4.6 9.5l2 1.5a7.5 7.5 0 0 0 0 2l-2 1.5 2 3.5 2.4-.8a7.5 7.5 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 1.7-1l2.4.8 2-3.5-2-1.5z"
-        stroke={color}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
+  return <Feather name="settings" size={size} color={color} />;
 }
 
 // ── Photo-edit icons ──────────────────────────────────────────────────────────
