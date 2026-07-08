@@ -18,6 +18,10 @@ module.exports = {
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        // 'sms' lets Linking.canOpenURL('sms:') report true (invite-a-wingperson flow) —
+        // without a query-schemes declaration, canOpenURL for non-http(s) schemes can
+        // silently return false on iOS even when the Messages app can handle the URL.
+        LSApplicationQueriesSchemes: ['sms'],
       },
     },
     web: {
