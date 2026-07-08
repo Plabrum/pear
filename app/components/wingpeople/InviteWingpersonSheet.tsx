@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner-native';
 import * as SMS from 'expo-sms';
-import * as Contacts from 'expo-contacts';
+import Contacts from 'react-native-contacts';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -84,23 +84,23 @@ export function InviteWingpersonSheet({ visible, onClose, variant = 'dater' }: P
   });
 
   const openContactsPicker = async () => {
-    const { status } = await Contacts.requestPermissionsAsync();
-    if (status !== 'granted') {
+    const existingStatus = await Contacts.checkPermission();
+    const status =
+      existingStatus === 'authorized' ? existingStatus : await Contacts.requestPermission();
+    if (status !== 'authorized') {
       toast.error('Contacts permission is required to invite friends.');
       return;
     }
-    const { data } = await Contacts.getContactsAsync({
-      fields: [Contacts.Fields.PhoneNumbers, Contacts.Fields.Name],
-    });
+    const data = await Contacts.getAll();
     const entries: ContactEntry[] = [];
     for (const c of data) {
-      const name = c.name ?? '';
+      const name = `${c.givenName} ${c.familyName}`.trim();
       if (!name) continue;
       for (const ph of c.phoneNumbers ?? []) {
         const raw = ph.number ?? '';
         const e164 = toE164(raw);
         if (e164) {
-          entries.push({ id: `${c.id}-${raw}`, name, phone: e164 });
+          entries.push({ id: `${c.recordID}-${raw}`, name, phone: e164 });
           break;
         }
       }

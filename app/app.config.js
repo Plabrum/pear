@@ -18,6 +18,8 @@ module.exports = {
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        NSContactsUsageDescription:
+          'Pear needs access to your contacts so you can invite a wingperson.',
       },
     },
     web: {
