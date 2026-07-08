@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image } from 'expo-image';
+import { Image } from 'react-native';
 import PulseSpinner from '@/components/ui/PulseSpinner';
 import { Pressable, ScrollView, Text, View } from '@/lib/tw';
 import { cn } from '@/lib/cn';
@@ -121,7 +121,7 @@ function PhotoSlot({
       <Image
         source={{ uri: photo.uri }}
         style={{ width: '100%', height: '100%' }}
-        contentFit="cover"
+        resizeMode="cover"
       />
       {isMain ? (
         <View
