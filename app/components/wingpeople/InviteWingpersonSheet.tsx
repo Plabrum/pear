@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { Linking } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner-native';
-import * as SMS from 'expo-sms';
 import Contacts from 'react-native-contacts';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -64,14 +64,12 @@ export function InviteWingpersonSheet({ visible, onClose, variant = 'dater' }: P
     // user, fires a server-side push). The response no longer distinguishes
     // existing vs. new users, so we also offer the SMS invite as the delivery
     // channel for invitees who aren't on Pear yet.
-    const isAvailable = await SMS.isAvailableAsync();
+    const isAvailable = await Linking.canOpenURL('sms:');
     if (isAvailable) {
       const daterName = profile?.chosenName ?? 'Someone';
       const appUrl = 'https://apps.apple.com/app/pear/id6744145981';
-      await SMS.sendSMSAsync(
-        [e164],
-        `${daterName} invited you to be their wingperson on Pear! Download the app: ${appUrl}`
-      );
+      const body = `${daterName} invited you to be their wingperson on Pear! Download the app: ${appUrl}`;
+      await Linking.openURL(`sms:${e164}&body=${encodeURIComponent(body)}`);
     }
     queryClient.invalidateQueries({ queryKey: getGetApiWingpeopleQueryKey() });
     return true;
