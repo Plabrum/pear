@@ -8,7 +8,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -17,6 +16,7 @@ import { colors } from '@/constants/theme';
 import type { SwipeProfile, WingingForRow } from '@/lib/api/generated/model';
 import { Pill } from '@/components/ui/Pill';
 import { FaceAvatar } from '@/components/ui/FaceAvatar';
+import { CrossfadeImage } from '@/components/ui/CrossfadeImage';
 import { ForwardSheet } from '@/components/ui/ForwardSheet';
 import { useActionFormRenderer } from '@/hooks/actions/use-action-form-renderer';
 import type { ActionDTO } from '@/lib/actions/types';
@@ -153,11 +153,10 @@ export function DiscoverCard({
           {/* Photo region */}
           <View style={{ flex: 6, position: 'relative' }}>
             {photos.length > 0 ? (
-              <Image
-                source={{ uri: photos[photoIndex].url }}
+              <CrossfadeImage
+                uri={photos[photoIndex].url}
                 style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                transition={200}
+                resizeMode="cover"
               />
             ) : (
               <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.muted }]} />

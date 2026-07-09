@@ -1,5 +1,4 @@
-import { StyleSheet } from 'react-native';
-import { Image } from 'expo-image';
+import { Image, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { View, Text, Pressable } from '@/lib/tw';
@@ -109,7 +108,7 @@ export function MatchOverlay({
             <Image
               source={{ uri: card.photos[0].url }}
               style={StyleSheet.absoluteFill}
-              contentFit="cover"
+              resizeMode="cover"
             />
           ) : (
             <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.muted }]} />
