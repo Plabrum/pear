@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.22",
   "scripts": {
+    "postinstall": "patch-package",
     "start": "bash scripts/dev.sh",
     "dev:sim": "bash scripts/dev-sim.sh",
     "export:ota": "expo export -p ios",
@@ -89,6 +90,7 @@
     "eslint-config-expo": "~56.0.4",
     "jsonwebtoken": "^9.0.3",
     "orval": "^8.8.0",
+    "patch-package": "^8.0.1",
     "postgres": "^3.4.9",
     "prettier": "^3.8.1",
     "supabase": "2.75.0",
