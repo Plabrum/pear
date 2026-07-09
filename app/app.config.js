@@ -50,7 +50,6 @@ module.exports = {
       ],
       '@react-native-community/datetimepicker',
       'expo-font',
-      'expo-status-bar',
       'expo-web-browser',
     ],
     experiments: {
