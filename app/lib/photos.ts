@@ -1,12 +1,19 @@
 import { File, UploadType } from 'expo-file-system';
 import ImagePicker from 'react-native-image-crop-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import ImageResizer from '@bam.tech/react-native-image-resizer';
 import { toast } from 'sonner-native';
 
 import { updateMyProfile } from '@/lib/api/actions';
 import { postApiMediaUploadUrl, postApiMediaUploaded } from '@/lib/api/generated/media/media';
 
 const AVATAR_CONTENT_TYPE = 'image/jpeg';
+const COMPRESS_QUALITY = 0.8;
+
+// react-native-image-resizer fits within a width x height box (aspect ratio preserved)
+// rather than scaling off a single axis like expo-image-manipulator did. We only ever
+// want to cap by width, so pass a height large enough that width stays the binding
+// constraint for any realistic camera-roll aspect ratio.
+const UNBOUNDED_HEIGHT = 10000;
 
 export async function pickAndResizePhoto(opts?: {
   width?: number;
@@ -33,11 +40,14 @@ export async function pickAndResizePhoto(opts?: {
   });
   if (!image) return null;
 
-  const ctx = ImageManipulator.manipulate(image.path);
-  ctx.resize({ width });
-  const imageRef = await ctx.renderAsync();
-  const saved = await imageRef.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
-  return saved.uri;
+  const { uri } = await ImageResizer.createResizedImage(
+    image.path,
+    width,
+    UNBOUNDED_HEIGHT,
+    'JPEG',
+    Math.round(COMPRESS_QUALITY * 100)
+  );
+  return uri;
 }
 
 // Three-step media upload. Mints a presigned PUT from the media domain, streams
