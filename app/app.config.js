@@ -25,6 +25,8 @@ module.exports = {
         // call site exists today, so NSCameraUsageDescription is intentionally omitted.
         NSPhotoLibraryUsageDescription:
           'Pear needs access to your photos so you can add them to your profile.',
+        NSContactsUsageDescription:
+          'Pear needs access to your contacts so you can invite a wingperson.',
       },
     },
     web: {
