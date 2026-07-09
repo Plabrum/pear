@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { LinearGradient } from 'expo-linear-gradient';
+import LinearGradient from 'react-native-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
 import { View, Text, ScrollView, Pressable } from '@/lib/tw';
@@ -187,7 +187,9 @@ export function DiscoverCard({
                   }}
                 >
                   <FaceAvatar name={photos[photoIndex].pickedByName ?? '?'} size={14} />
-                  <Text style={{ fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.95)' }}>
+                  <Text
+                    style={{ fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.95)' }}
+                  >
                     {photos[photoIndex].pickedByName}&apos;s pick
                   </Text>
                 </View>

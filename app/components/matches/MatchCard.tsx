@@ -1,4 +1,4 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import LinearGradient from 'react-native-linear-gradient';
 
 import { View, Text, Pressable } from '@/lib/tw';
 import type { MatchSummary } from '@/lib/api/generated/model';
