@@ -1,5 +1,5 @@
 import { Image, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 
 import { View, Text, Pressable } from '@/lib/tw';
 import { colors } from '@/constants/theme';
@@ -127,7 +127,9 @@ export function MatchOverlay({
         }}
       >
         You and {card.chosenName} both swiped right.
-        {card.suggestions[0]?.wingerName != null ? ` ${card.suggestions[0].wingerName} called it.` : ''}
+        {card.suggestions[0]?.wingerName != null
+          ? ` ${card.suggestions[0].wingerName} called it.`
+          : ''}
       </Text>
 
       <View style={{ width: '100%', maxWidth: 320, gap: 10 }}>

@@ -1,7 +1,7 @@
 // Uses MaterialIcons on every platform (previously Android/web only; SF Symbols via
 // expo-symbols were dropped in favor of a single uniform icon set on iOS too).
 
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { ComponentProps } from 'react';
 import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
 

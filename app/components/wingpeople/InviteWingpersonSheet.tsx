@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner-native';
 import Contacts from 'react-native-contacts';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { View } from '@/lib/tw';
