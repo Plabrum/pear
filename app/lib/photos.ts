@@ -15,17 +15,20 @@ const COMPRESS_QUALITY = 0.8;
 // constraint for any realistic camera-roll aspect ratio.
 const UNBOUNDED_HEIGHT = 10000;
 
-export async function pickAndResizePhoto(opts?: {
+export async function pickAndResizePhoto(opts: {
+  aspect: [number, number];
   width?: number;
-  aspect?: [number, number];
 }): Promise<string | null> {
-  const { width = 1200, aspect = [1, 1] } = opts ?? {};
+  const { width = 1200, aspect } = opts;
   const [aspectW, aspectH] = aspect;
 
   // react-native-image-crop-picker prompts for photo-library permission itself
   // (no separate requestMediaLibraryPermissionsAsync-style call) and rejects the
   // returned promise on cancel (E_PICKER_CANCELLED) or on permission denial —
   // treat both as a plain "no photo picked" outcome rather than a thrown error.
+  // `cropping: true` always locks to the given width/height ratio — there is no
+  // free-form-crop equivalent on this library, so every caller passes the
+  // aspect ratio it actually displays at.
   const image = await ImagePicker.openPicker({
     cropping: true,
     width: Math.round(width * aspectW),

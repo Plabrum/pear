@@ -33,7 +33,7 @@ export function PhotosStep({ dpId, onContinue }: { dpId: string | null; onContin
 
   async function handleAdd() {
     if (!dpId || photos.length >= 6) return;
-    const uri = await pickAndResizePhoto();
+    const uri = await pickAndResizePhoto({ aspect: [3, 4] });
     if (!uri) return;
     const ok = await upload(dpId, uri, `${Date.now()}.jpg`, photos.length);
     if (ok) await refresh();
