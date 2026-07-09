@@ -1,4 +1,4 @@
-import { File, UploadType } from 'expo-file-system';
+import RNBlobUtil from 'react-native-blob-util';
 import ImagePicker from 'react-native-image-crop-picker';
 import ImageResizer from '@bam.tech/react-native-image-resizer';
 import { toast } from 'sonner-native';
@@ -62,16 +62,20 @@ export async function uploadMedia(
 ): Promise<string> {
   const { mediaId, uploadUrl } = await postApiMediaUploadUrl({ fileName, contentType });
 
-  // Stream the local file straight to the presigned URL via the native upload task.
-  // Don't go through fetch().blob() — Expo's winter fetch can't build a Blob from a
-  // file URI's ArrayBuffer, which throws at runtime.
-  const putRes = await new File(uri).upload(uploadUrl, {
-    httpMethod: 'PUT',
-    uploadType: UploadType.BINARY_CONTENT,
-    headers: { 'Content-Type': contentType },
-  });
-  if (putRes.status < 200 || putRes.status >= 300) {
-    throw new Error(`Upload PUT failed: ${putRes.status}`);
+  // Stream the local file straight to the presigned URL via native code. Don't go
+  // through fetch().blob() — Expo's winter fetch can't build a Blob from a file
+  // URI's ArrayBuffer, which throws at runtime. RNBlobUtil.wrap() hands fetch a
+  // file-path token that its native layer reads and streams directly, sidestepping
+  // the JS Blob polyfill entirely.
+  const putRes = await RNBlobUtil.fetch(
+    'PUT',
+    uploadUrl,
+    { 'Content-Type': contentType },
+    RNBlobUtil.wrap(uri)
+  );
+  const status = putRes.respInfo.status;
+  if (status < 200 || status >= 300) {
+    throw new Error(`Upload PUT failed: ${status}`);
   }
 
   // Flips the row toward processing; the response state is still PENDING here.
