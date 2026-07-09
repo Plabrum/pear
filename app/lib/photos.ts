@@ -1,5 +1,5 @@
 import { File, UploadType } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
+import ImagePicker from 'react-native-image-crop-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { toast } from 'sonner-native';
 
@@ -12,22 +12,28 @@ export async function pickAndResizePhoto(opts?: {
   width?: number;
   aspect?: [number, number];
 }): Promise<string | null> {
-  const { width = 1200, aspect } = opts ?? {};
+  const { width = 1200, aspect = [1, 1] } = opts ?? {};
+  const [aspectW, aspectH] = aspect;
 
-  const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!granted) {
-    toast.error('Allow photo access in Settings.');
+  // react-native-image-crop-picker prompts for photo-library permission itself
+  // (no separate requestMediaLibraryPermissionsAsync-style call) and rejects the
+  // returned promise on cancel (E_PICKER_CANCELLED) or on permission denial —
+  // treat both as a plain "no photo picked" outcome rather than a thrown error.
+  const image = await ImagePicker.openPicker({
+    cropping: true,
+    width: Math.round(width * aspectW),
+    height: Math.round(width * aspectH),
+    mediaType: 'photo',
+    compressImageQuality: 1,
+  }).catch((error: { code?: string }) => {
+    if (error?.code !== 'E_PICKER_CANCELLED') {
+      toast.error('Allow photo access in Settings.');
+    }
     return null;
-  }
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect,
-    quality: 1,
   });
-  if (result.canceled || !result.assets[0]) return null;
+  if (!image) return null;
 
-  const ctx = ImageManipulator.manipulate(result.assets[0].uri);
+  const ctx = ImageManipulator.manipulate(image.path);
   ctx.resize({ width });
   const imageRef = await ctx.renderAsync();
   const saved = await imageRef.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });

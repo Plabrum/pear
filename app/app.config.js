@@ -18,6 +18,13 @@ module.exports = {
       },
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        // react-native-image-crop-picker needs this explicitly — expo-image-picker used to
+        // supply it implicitly via its own config-plugin (auto-applied through Expo
+        // autolinking even though it was never listed in the `plugins` array below). That
+        // implicit plugin is gone now that expo-image-picker is removed. No camera capture
+        // call site exists today, so NSCameraUsageDescription is intentionally omitted.
+        NSPhotoLibraryUsageDescription:
+          'Pear needs access to your photos so you can add them to your profile.',
       },
     },
     web: {
