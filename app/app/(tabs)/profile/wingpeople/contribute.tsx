@@ -4,7 +4,7 @@ import PulseSpinner from '@/components/ui/PulseSpinner';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { toast } from 'sonner-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from 'react-native-vector-icons/Ionicons';
 
 import { useAuth } from '@/context/auth';
 import {
