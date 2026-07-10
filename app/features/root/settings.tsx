@@ -299,12 +299,12 @@ function SettingsScreenInner() {
             {
               label: 'Deactivate',
               variant: 'danger',
-              onClick: () => deactivate.mutate(),
+              onPress: () => deactivate.mutate(),
               loading: deactivate.isPending,
             },
             {
               label: 'Cancel',
-              onClick: () => setDeactivateConfirmVisible(false),
+              onPress: () => setDeactivateConfirmVisible(false),
               disabled: deactivate.isPending,
             },
           ]}

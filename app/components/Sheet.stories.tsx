@@ -1,6 +1,8 @@
-// Sheet — the shared bottom slide-up overlay primitive. See STORYBOOK.md and
-// components/Overlays.stories.tsx (Sheet/FullSheet/Dialog/NoteModal compared
-// side by side) for the Phase 4 overlay-consolidation "before" reference.
+// Sheet — the shared bottom slide-up overlay primitive that the former FullSheet
+// and NoteModal (both deleted — see lib/forms/typed-form.tsx's FormFullSheet /
+// features/profile/AddPromptModal.tsx, and wingswipe.tsx / features/friends/[id]/scout.tsx,
+// for the Sheet-based replacements) consolidate onto. See STORYBOOK.md and
+// Dialog.stories.tsx for the other remaining overlay.
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { action } from 'storybook/actions';
@@ -110,8 +112,35 @@ export const FullSize: Story = {
           }}
           title="All wingpeople"
         >
+          <Text className="text-foreground">Tall, scrollable rounded card (90% height).</Text>
+        </Sheet>
+      )}
+    </Toggle>
+  ),
+};
+
+export const FullBleed: Story = {
+  args: { visible: true, onClose: action('onClose') },
+  render: () => (
+    <Toggle label="Open Sheet (size=fullBleed, onBack+step — former FullSheet)">
+      {(close) => (
+        <Sheet
+          visible
+          size="fullBleed"
+          step="Step 1 of 2"
+          title="Pick a prompt"
+          onBack={() => {
+            action('onBack')();
+            close();
+          }}
+          onClose={() => {
+            action('onClose')();
+            close();
+          }}
+        >
           <Text className="text-foreground">
-            Tall, scrollable card — compare against FullSheet.
+            Edge-to-edge, no rounded corners, no backdrop, no swipe-down handle — leading
+            back-chevron + step counter instead. Matches the former FullSheet exactly.
           </Text>
         </Sheet>
       )}

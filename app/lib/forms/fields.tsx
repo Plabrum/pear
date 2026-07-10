@@ -2,7 +2,7 @@
 // designer's `pear-kit` field set. These are the building blocks `createTypedForm`
 // (lib/forms/typed-form.tsx) renders.
 //
-// COLOR CAVEAT: these controls often render inside a <Modal> (Sheet/Dialog/FullSheet),
+// COLOR CAVEAT: these controls often render inside a <Modal> (Sheet/Dialog),
 // where NativeWind CSS-variable color classes are silently dropped (see lib/tw.tsx).
 // So ALL colors come from `style` (colors.* == the design's PEAR tokens); className
 // is layout-only.

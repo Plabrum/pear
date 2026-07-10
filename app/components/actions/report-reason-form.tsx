@@ -31,8 +31,8 @@ export function ReportReasonForm({
         title="Report profile?"
         body="Something feel off? Let us know and we'll look into it."
         actions={[
-          { label: 'Yes, report', onClick: () => setStep('reason') },
-          { label: 'No, cancel', onClick: onClose },
+          { label: 'Yes, report', onPress: () => setStep('reason') },
+          { label: 'No, cancel', onPress: onClose },
         ]}
       />
       <ReasonForm.FormSheet
