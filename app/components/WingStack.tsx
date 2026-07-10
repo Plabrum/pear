@@ -1,5 +1,4 @@
-import { Text as RNText } from 'react-native';
-import { View } from '@/lib/tw';
+import { Text, View } from '@/lib/tw';
 import { colors } from '@/constants/theme';
 import { FaceAvatar } from './FaceAvatar';
 
@@ -42,7 +41,7 @@ export function WingStack({ items, size = 28, max = 3, label }: Props) {
               backgroundColor: colors.muted,
             }}
           >
-            <RNText
+            <Text
               style={{
                 fontSize: Math.round(size * 0.36),
                 fontWeight: '600',
@@ -50,14 +49,14 @@ export function WingStack({ items, size = 28, max = 3, label }: Props) {
               }}
             >
               +{extra}
-            </RNText>
+            </Text>
           </View>
         ) : null}
       </View>
       {label ? (
-        <RNText style={{ marginLeft: 8, fontSize: 12.5, fontWeight: '500', color: colors.inkDim }}>
+        <Text style={{ marginLeft: 8, fontSize: 12.5, fontWeight: '500', color: colors.inkDim }}>
           {label}
-        </RNText>
+        </Text>
       ) : null}
     </View>
   );
