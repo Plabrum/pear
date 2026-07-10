@@ -21,7 +21,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger';
 type DialogAction = {
   label: string;
   variant?: ButtonVariant;
-  onClick: () => void;
+  onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
 };
@@ -148,7 +148,7 @@ export function Dialog({
                               key={a.label}
                               block
                               variant={variant}
-                              onPress={a.onClick}
+                              onPress={a.onPress}
                               loading={a.loading}
                               disabled={a.disabled}
                             >

@@ -7,7 +7,7 @@ import { addProfilePrompt } from '@/lib/api/actions';
 import type { CreateProfilePromptData } from '@/lib/api/generated/model';
 import { IconSymbol } from '@/components/icon-symbol';
 import { View, Text, Pressable } from '@/lib/tw';
-import { FullSheet } from '@/components/FullSheet';
+import { Sheet } from '@/components/Sheet';
 import { createTypedForm } from '@/lib/forms/typed-form';
 
 const AnswerForm = createTypedForm<CreateProfilePromptData>();
@@ -32,9 +32,11 @@ export function AddPromptModal({ visible, onClose, usedTemplateIds, onAdded }: P
   return (
     <>
       {/* Step 1 — pick a template (owns its own FlatList scroll). */}
-      <FullSheet
+      <Sheet
         visible={visible && !selected}
         onClose={onClose}
+        onBack={onClose}
+        size="fullBleed"
         onShow={onOpen}
         step="Step 1 of 2"
         title="Pick a prompt"
@@ -67,7 +69,7 @@ export function AddPromptModal({ visible, onClose, usedTemplateIds, onAdded }: P
             </Text>
           }
         />
-      </FullSheet>
+      </Sheet>
 
       {/* Step 2 — write the answer. */}
       <AnswerForm.FormFullSheet

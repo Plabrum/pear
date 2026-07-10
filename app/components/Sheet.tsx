@@ -40,8 +40,15 @@ type Props = {
   footer?: React.ReactNode;
   /** Tap-scrim / swipe-down to close + show the close button. Default true. */
   dismissable?: boolean;
-  /** 'auto' sizes to content (capped at 90%); 'full' fills to a tall card. */
-  size?: 'auto' | 'full';
+  /**
+   * 'auto' sizes to content (capped at 90%); 'full' fills to a tall rounded
+   * card (90%, still shows backdrop); 'fullBleed' fills the entire screen
+   * edge-to-edge (100%, no rounded corners, no backdrop) — pass `onBack` too,
+   * which switches the header to a leading back-chevron + optional `step`
+   * counter instead of the default title/subtitle/close-X row, and disables
+   * the swipe-down-to-dismiss handle (matches the former FullSheet).
+   */
+  size?: 'auto' | 'full' | 'fullBleed';
   /** Optional fixed height (e.g. '70%') — a scrollable card of that height. */
   maxHeight?: number | `${number}%`;
   showHandle?: boolean;
@@ -50,6 +57,13 @@ type Props = {
   /** Set false when the caller owns a FlatList/native picker (no inner ScrollView). */
   scrollable?: boolean;
   onShow?: () => void;
+  /**
+   * Leading back-chevron affordance (fullBleed header pattern) instead of the
+   * default swipe-down handle + trailing close-X. See `size: 'fullBleed'`.
+   */
+  onBack?: () => void;
+  /** Mono uppercase step counter shown above the title, e.g. "Step 2 of 3" — only meaningful with `onBack`. */
+  step?: string;
   children?: React.ReactNode;
 };
 
@@ -65,6 +79,8 @@ export function Sheet({
   showHandle = true,
   scrollable = true,
   onShow,
+  onBack,
+  step,
   children,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -108,7 +124,7 @@ export function Sheet({
   // Swipe-down-to-dismiss lives on the grab handle (not the whole card) so it never
   // fights an inner ScrollView.
   const pan = Gesture.Pan()
-    .enabled(dismissable)
+    .enabled(dismissable && !onBack)
     .onUpdate((e) => {
       translateY.value = Math.max(0, e.translationY);
     })
@@ -122,11 +138,12 @@ export function Sheet({
 
   if (!mounted) return null;
 
-  // 'full' / explicit maxHeight → a fixed-height, scrollable card. 'auto' → natural
-  // content height, capped at 90% (overflow clipped — use 'full' for long content).
-  const fixedHeight = size === 'full' ? '90%' : (maxHeight ?? null);
+  // 'fullBleed' → the entire screen. 'full' / explicit maxHeight → a fixed-height,
+  // scrollable card. 'auto' → natural content height, capped at 90% (overflow
+  // clipped — use 'full'/'fullBleed' for long content).
+  const fixedHeight = size === 'fullBleed' ? '100%' : size === 'full' ? '90%' : (maxHeight ?? null);
 
-  const handle = (
+  const handle = onBack ? null : (
     <GestureDetector gesture={pan}>
       <View className="items-center pt-2.5 pb-1">
         {showHandle ? (
@@ -138,38 +155,86 @@ export function Sheet({
     </GestureDetector>
   );
 
-  const header =
-    title || dismissable ? (
-      <View className="flex-row items-start px-5 pt-1 pb-1.5" style={{ gap: 12 }}>
-        <View className="flex-1 min-w-0">
-          {title ? (
-            <Text
-              className="font-serif"
-              style={{ fontSize: 26, lineHeight: 28, letterSpacing: -0.5, color: colors.ink }}
-            >
-              {title}
-            </Text>
-          ) : null}
-          {subtitle ? (
-            <Text style={{ fontSize: 13.5, lineHeight: 20, marginTop: 6, color: colors.inkDim }}>
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-        {dismissable ? (
-          <Pressable
-            onPress={onClose}
-            hitSlop={8}
-            className="w-[30px] h-[30px] rounded-[15px] items-center justify-center"
-            style={{ backgroundColor: colors.muted }}
+  const header = onBack ? (
+    <View
+      className="flex-row items-center"
+      style={{
+        paddingTop: insets.top + 8,
+        paddingHorizontal: 12,
+        paddingBottom: 12,
+        gap: 8,
+      }}
+    >
+      <Pressable onPress={onBack} hitSlop={8} style={{ padding: 6, marginLeft: -4 }}>
+        <Ionicons name="chevron-back" size={24} color={colors.ink} />
+      </Pressable>
+      <View className="flex-1">
+        {step ? (
+          <Text
+            style={{
+              fontSize: 10.5,
+              letterSpacing: 1.4,
+              textTransform: 'uppercase',
+              color: colors.inkDim,
+              fontWeight: '600',
+            }}
           >
-            <Ionicons name="close" size={16} color={colors.inkMid} />
-          </Pressable>
+            {step}
+          </Text>
+        ) : null}
+        {title ? (
+          <Text
+            style={{
+              fontFamily: 'DMSerifDisplay',
+              fontSize: 22,
+              letterSpacing: -0.4,
+              color: colors.ink,
+              lineHeight: 26,
+            }}
+          >
+            {title}
+          </Text>
         ) : null}
       </View>
-    ) : null;
+    </View>
+  ) : title || dismissable ? (
+    <View className="flex-row items-start px-5 pt-1 pb-1.5" style={{ gap: 12 }}>
+      <View className="flex-1 min-w-0">
+        {title ? (
+          <Text
+            className="font-serif"
+            style={{ fontSize: 26, lineHeight: 28, letterSpacing: -0.5, color: colors.ink }}
+          >
+            {title}
+          </Text>
+        ) : null}
+        {subtitle ? (
+          <Text style={{ fontSize: 13.5, lineHeight: 20, marginTop: 6, color: colors.inkDim }}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {dismissable ? (
+        <Pressable
+          onPress={onClose}
+          hitSlop={8}
+          className="w-[30px] h-[30px] rounded-[15px] items-center justify-center"
+          style={{ backgroundColor: colors.muted }}
+        >
+          <Ionicons name="close" size={16} color={colors.inkMid} />
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
 
-  const bodyInner = <View className="px-5 pt-3">{children}</View>;
+  // Non-scrollable callers (e.g. a child FlatList owning its own scroll) need
+  // this to be a bounded flex-1 box, matching the former FullSheet's
+  // non-scrollable body — otherwise the FlatList collapses to zero height.
+  const bodyInner = (
+    <View className="px-5 pt-3" style={!scrollable ? { flex: 1 } : undefined}>
+      {children}
+    </View>
+  );
   const footerBlock = footer ? (
     <Animated.View
       style={[
@@ -193,14 +258,17 @@ export function Sheet({
         <Animated.View
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.ink }, backdropStyle]}
         />
-        <Pressable style={StyleSheet.absoluteFill} onPress={dismissable ? onClose : undefined} />
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={dismissable && !onBack ? onClose : undefined}
+        />
         <Animated.View
           style={[
             {
               backgroundColor: colors.canvas,
-              borderRadius: 26,
+              borderRadius: size === 'fullBleed' ? 0 : 26,
               overflow: 'hidden',
-              maxHeight: '90%',
+              maxHeight: size === 'fullBleed' ? '100%' : '90%',
               ...(fixedHeight != null ? { height: fixedHeight } : null),
             },
             cardStyle,

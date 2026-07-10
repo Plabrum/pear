@@ -45,11 +45,11 @@ export const Default: Story = {
           title="Remove wingperson?"
           body="They'll lose access to swipe on your behalf."
           actions={[
-            { label: 'Remove', onClick: action('onConfirm') },
+            { label: 'Remove', onPress: action('onConfirm') },
             {
               label: 'Cancel',
               variant: 'secondary',
-              onClick: () => {
+              onPress: () => {
                 action('onCancel')();
                 close();
               },
@@ -77,11 +77,11 @@ export const Destructive: Story = {
           title="Delete this photo?"
           body="This can't be undone."
           actions={[
-            { label: 'Delete', onClick: action('onConfirm') },
+            { label: 'Delete', onPress: action('onConfirm') },
             {
               label: 'Cancel',
               variant: 'secondary',
-              onClick: () => {
+              onPress: () => {
                 action('onCancel')();
                 close();
               },

@@ -17,7 +17,8 @@
 //   </F.Form>
 //
 // For a modal form, the optional `FormSheet` / `FormDialog` / `FormFullSheet` wrappers
-// compose that same `Form` inside the Pear Sheet/Dialog/FullSheet shells with a sticky
+// compose that same `Form` inside the Pear Sheet (FormFullSheet passes size="fullBleed")
+// / Dialog shells with a sticky
 // SubmitButton footer. For a bespoke inline CTA use the `useSubmit()` hook.
 import * as React from 'react';
 import {
@@ -39,7 +40,6 @@ import { toastError } from '@/lib/api/error-toast';
 import { Button } from '@/components/Button';
 import { Sheet } from '@/components/Sheet';
 import { Dialog } from '@/components/Dialog';
-import { FullSheet } from '@/components/FullSheet';
 import {
   KitField,
   TextControl,
@@ -413,17 +413,18 @@ export function createTypedForm<TData extends FieldValues>() {
     return (
       <FormProvider {...methods}>
         <SubmitContext.Provider value={submit}>
-          <FullSheet
+          <Sheet
             visible={visible}
             onClose={onClose}
-            onBack={onBack}
+            size="fullBleed"
+            onBack={onBack ?? onClose}
             step={step}
             title={title}
             footer={<SubmitButton label={submitLabel} />}
             onShow={() => methods.reset(defaultValues)}
           >
             {children}
-          </FullSheet>
+          </Sheet>
         </SubmitContext.Provider>
       </FormProvider>
     );

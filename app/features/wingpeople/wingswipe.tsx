@@ -9,7 +9,9 @@ import { View, Text, Pressable, ScrollView, SafeAreaView } from '@/lib/tw';
 import { FaceAvatar } from '@/components/FaceAvatar';
 import { Pill } from '@/components/Pill';
 import { ForwardSheet } from '@/components/ForwardSheet';
-import { NoteModal } from '@/components/NoteModal';
+import { Sheet } from '@/components/Sheet';
+import { KitField, TextareaControl } from '@/lib/forms/fields';
+import { Button } from '@/components/Button';
 import { useGetApiProfilesUserIdSuspense } from '@/lib/api/generated/profiles/profiles';
 import type { SwipeProfile } from '@/lib/api/generated/model';
 import { useGetApiWingpeopleSuspense } from '@/lib/api/generated/contacts/contacts';
@@ -206,12 +208,18 @@ function WingSwipeContent() {
   const forwardTargets = wingpeopleData.wingingFor.filter((r) => r.dater?.id !== daterId);
 
   const [noteVisible, setNoteVisible] = useState(false);
+  const [noteText, setNoteText] = useState('');
   const [forwardOpen, setForwardOpen] = useState(false);
 
   // Suggest targets the DatingProfile (profileId); daterId comes from formContext.
   async function handleSuggest(note: string | null) {
     setNoteVisible(false);
     if (card) await deck.run(card, 'suggest', { note });
+  }
+
+  function handleSend(withNote: boolean) {
+    void handleSuggest(withNote && noteText.trim().length > 0 ? noteText.trim() : null);
+    setNoteText('');
   }
 
   // Fire-and-forget — no rollback (matches prior behavior).
@@ -347,13 +355,35 @@ function WingSwipeContent() {
         </View>
       )}
 
-      <NoteModal
+      <Sheet
         visible={noteVisible}
-        daterFirstName={firstName}
-        subjectName={card?.chosenName ?? 'they'}
-        onSend={handleSuggest}
-        onDismiss={() => setNoteVisible(false)}
-      />
+        onClose={() => setNoteVisible(false)}
+        onShow={() => setNoteText('')}
+        title={`Add a note for ${firstName || 'them'}?`}
+        subtitle={`Why is ${card?.chosenName ?? 'they'} a good pick? ${firstName || 'They'} will see this with the suggestion.`}
+        footer={
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button block variant="secondary" onPress={() => handleSend(false)}>
+                Skip & send
+              </Button>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button block onPress={() => handleSend(true)}>
+                Add note & send
+              </Button>
+            </View>
+          </View>
+        }
+      >
+        <KitField label="Note" optional>
+          <TextareaControl
+            value={noteText}
+            onChange={setNoteText}
+            placeholder="e.g. they're obsessed with that pottery studio…"
+          />
+        </KitField>
+      </Sheet>
     </>
   );
 }

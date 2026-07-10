@@ -121,8 +121,8 @@ export function ContactsPicker({ visible, contacts, onClose, onInvite }: Props) 
             : undefined
         }
         actions={[
-          { label: 'Yes, invite', onClick: handleContactConfirm, loading: contactInviting },
-          { label: 'No', onClick: () => setPendingContact(null), disabled: contactInviting },
+          { label: 'Yes, invite', onPress: handleContactConfirm, loading: contactInviting },
+          { label: 'No', onPress: () => setPendingContact(null), disabled: contactInviting },
         ]}
       />
     </Modal>
