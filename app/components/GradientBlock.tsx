@@ -4,24 +4,11 @@ import type { ViewStyle } from 'react-native';
 import { View, Text } from '@/lib/tw';
 import { colors } from '@/constants/theme';
 
-const GRAD_PALETTES: readonly (readonly [string, string])[] = [
-  ['#F4C77B', '#E89B5A'],
-  ['#A8C99B', '#5E8E5A'],
-  ['#E8B4B4', '#C77878'],
-  ['#C4B8E0', '#8C7BB8'],
-  ['#B8D4D9', '#6E9CA3'],
-  ['#E8D5A0', '#B89860'],
-  ['#D9B8B8', '#A37070'],
-  ['#B5C7B0', '#7A9070'],
-  ['#E0C4D6', '#A87099'],
-  ['#C9D4B8', '#8AA070'],
-];
-
 export function gradientFor(seed: string = 'A'): readonly [string, string] {
   const code = String(seed)
     .split('')
     .reduce((a, c) => a + c.charCodeAt(0), 0);
-  return GRAD_PALETTES[code % GRAD_PALETTES.length];
+  return colors.gradientPalettes[code % colors.gradientPalettes.length];
 }
 
 type Props = {
