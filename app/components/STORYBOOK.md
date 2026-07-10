@@ -27,8 +27,10 @@ exclusive via `STORYBOOK_ENABLED`, branched in `index.js`.
   `WithFooter`, `NonDismissable`, `FullSize`) rather than one generic
   controls-only story.
 - Wire callback props (`onPress`, `onClose`, etc.) through
-  `@storybook/addon-ondevice-actions`'s `action()` helper by default, so firing
-  is visible live in the gallery's Actions panel.
+  `storybook/actions`'s `action()` helper by default (the addon registered in
+  `.rnstorybook/main.ts` is what renders the on-device Actions panel; the
+  `action()` helper itself is exported from core `storybook/actions`), so
+  firing is visible live in the gallery.
 
 ```tsx
 import type { Meta, StoryObj } from '@storybook/react-native';
