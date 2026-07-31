@@ -1,37 +1,24 @@
 // Icon source #2 of 3 — hand-drawn SVG icon components (react-native-svg), the
 // centralized icon set this file's own header comment calls "the single source,
-// avoiding re-declaration across callsites." Two of the twelve (SettingsIcon,
-// PearIcon) actually delegate to Feather / PearMark rather than drawing raw SVG
-// paths themselves, but are exported from here as part of the same set. See
-// STORYBOOK.md's "inconsistent icon sourcing" note — this is one of three
-// coexisting icon strategies (see also icon-symbol.stories.tsx and
-// AdHocIcons.stories.tsx).
+// avoiding re-declaration across callsites." One of the six (SettingsIcon)
+// actually delegates to Feather rather than drawing raw SVG paths itself, but is
+// exported from here as part of the same set. See STORYBOOK.md's "inconsistent
+// icon sourcing" note — this is one of three coexisting icon strategies (see also
+// icon-symbol.stories.tsx and AdHocIcons.stories.tsx).
 import type { Meta, StoryObj } from '@storybook/react-native';
 import { View, Text } from '@/lib/tw';
 import { colors } from '@/constants/theme';
 import {
   ArrowUpIcon,
   BackIcon,
-  CardsIcon,
-  ChatIcon,
-  HeartIcon,
-  PearIcon,
   PlusIcon,
   SendIcon,
   SettingsIcon,
-  SparkleIcon,
-  UserIcon,
   XIcon,
   type IconProps,
 } from './index';
 
 const ICONS: { name: string; Icon: (props: IconProps) => React.ReactElement }[] = [
-  { name: 'CardsIcon', Icon: CardsIcon },
-  { name: 'HeartIcon', Icon: HeartIcon },
-  { name: 'ChatIcon', Icon: ChatIcon },
-  { name: 'UserIcon', Icon: UserIcon },
-  { name: 'SparkleIcon', Icon: SparkleIcon },
-  { name: 'PearIcon', Icon: PearIcon },
   { name: 'BackIcon', Icon: BackIcon },
   { name: 'SendIcon', Icon: SendIcon },
   { name: 'SettingsIcon', Icon: SettingsIcon },
@@ -53,8 +40,8 @@ function Cell({ name, Icon }: { name: string; Icon: (props: IconProps) => React.
 
 const meta = {
   title: 'Icons/Hand-drawn (components/icons)',
-  component: CardsIcon,
-} satisfies Meta<typeof CardsIcon>;
+  component: BackIcon,
+} satisfies Meta<typeof BackIcon>;
 
 export default meta;
 

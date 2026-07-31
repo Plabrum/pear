@@ -13,9 +13,6 @@ import { View, Text, Pressable } from '@/lib/tw';
 import { Button } from '@/components/Button';
 import { colors } from '@/constants/theme';
 
-/** Design danger ink — transparent red used by destructive dialogs/icons. */
-export const DIALOG_DANGER = colors.dangerInk;
-
 type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger';
 
 type DialogAction = {
