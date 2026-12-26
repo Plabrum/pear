@@ -2,10 +2,10 @@
 
 > **Status:** planning document. This captures (1) the current state of the
 > component library + Storybook, and (2) the target "perfect" end state we're
-> designing toward. It deliberately makes **no implementation decisions** —
-> sequencing, codemods, and the open design calls in §7 come later. Companion to
-> [`STORYBOOK.md`](./STORYBOOK.md), which documents the gallery tooling as it
-> exists today.
+> designing toward. The design calls in §7 are now **resolved (2026-08-04)**,
+> following Tailwind/shadcn conventions; sequencing and codemods follow the pilot
+> slice. Companion to [`STORYBOOK.md`](./STORYBOOK.md), which documents the gallery
+> tooling as it exists today.
 
 ---
 
@@ -298,15 +298,16 @@ distinct — driven by semantic tokens, so `Button` and `Pill` (and future
 primitives) read the same way. Components that today have _no_ variants but
 should (see §"why no variants") get them.
 
-**A layered folder structure.** `components/` splits so the folder name carries a
-contract:
-
-- `components/primitives/` — pure, stateless, prop-driven, zero API/feature
-  knowledge (`Button`, `Pill`, `Card`, `FaceAvatar`, `PhotoRect`, overlays…).
-- `components/composition/` — chrome built from primitives (`LargeTitle`,
-  `NavHeader`, `EmptyCard`, `SelectablePill`, list rows, section containers).
-- `components/domain/` — the API-aware components (`AvatarPicker`, `ForwardSheet`,
-  `actions/*`). Business logic is _allowed_ here and _only_ here.
+**A flat `components/ui/` kit (shadcn).** The shared kit — primitives and
+composition molecules together — lives flat in `components/ui/` (`Button`, `Pill`,
+`Card`, `FaceAvatar`, `PhotoRect`, overlays, `LargeTitle`, `NavHeader`, `EmptyCard`,
+`SelectablePill`, list rows, section containers), organized by function rather than
+by a composition tier. **Domain / API-aware components** (`AvatarPicker`,
+`ForwardSheet`, `actions/*`) stay **out** of `ui/` — in the `components/` root or the
+owning feature folder — so business logic never enters the kit. That preserves the
+§3.9a contract (dumb kit vs. feature code) without a folder-per-tier split, and
+matches the shadcn/Material/Chakra convention of organizing by function, not by an
+atoms/molecules hierarchy. See §7.7.
 
 ### 5.4 The guiding principle — pages are thin composition
 
@@ -355,8 +356,9 @@ Storybook becomes the **living source-of-truth gallery** — the thing you check
 before adding UI (already `STORYBOOK.md`'s stated intent), now against a settled
 kit:
 
-- **Taxonomy** — a single hierarchy: `Primitives/`, `Composition/`, `Overlays/`,
-  `Icons/`, `Forms/`, `Screens/`. No flat-vs-grouped mix.
+- **Taxonomy** — a single hierarchy grouped by **function**, not composition tier
+  (now that the kit is flat — §7.7): e.g. `UI/…` (the `components/ui/` kit),
+  `Overlays/`, `Icons/`, `Forms/`, `Screens/`. No flat-vs-grouped mix.
 - **One story template** —
   - args-driven with real `argTypes` so Controls actually drive the component
     (no dead `args`+`render`);
@@ -431,26 +433,69 @@ lint together keep the layered model honest.
 
 ---
 
-## 7. Open decisions (deferred — do NOT resolve in this doc)
+## 7. Resolved decisions
 
-1. **Canonical color vocab:** `fg*` vs `ink*`. (`ink*` has more callsites (86 vs
-   47); `fg*` is the more conventional semantic name. Not decided here.)
-2. **Type scale shape:** exact ramp + names, and how the half-point sizes map onto
-   it.
-3. **Selectable chip:** promote to a dedicated `SelectablePill` component vs.
-   document `Pressable`+`Pill` as the canonical composition.
-4. **`LargeTitle` API:** one component with a `back` prop vs. keeping a separate
-   nav-header — and reconciling the serif size (`text-4xl` vs `26`).
-5. **Semantic-token set:** the exact Tier-2 role names and how the `ink`/`fg`
-   families map onto them.
-6. **`theme.ts` fate:** delete it and drive the JS escape-hatch from `global.css`
-   (codegen/import), vs. keep it but make it _derived_, not hand-copied.
-7. **Folder split names:** `primitives/` `composition/` `domain/` vs. some other
-   cut — and whether it's real directories or just enforced by lint.
-8. **Variant-system shape:** the shared `variant`/`size`/`tone` axis definitions
-   and which primitives adopt which.
-9. **Sequencing / execution:** vertical-slice PRs by component family, horizontal
-   token-first sweep, or a pilot slice — chosen when we move to implementation.
+> **Resolved 2026-08-04.** Guiding direction: **follow the Tailwind/shadcn
+> conventions first.** Each call below is settled; these are the constraints an
+> implementing agent must honor.
+
+1. **Canonical color vocab — long `foreground*`.** The `foreground` family (already
+   declared canonical in `global.css`) wins; the `ink*` and `fg*` alias families are
+   migrated out and deleted. No shorthand — shadcn spells foreground names in full.
+   The existing scale is kept: `foreground` / `foreground-muted` / `foreground-subtle`
+   (a mild divergence from shadcn's paired `muted-foreground`, but already committed
+   to in `global.css` and a clean scale).
+2. **Type scale — Tailwind t-shirt scale.** Adopt Tailwind's default
+   `text-xs…text-4xl` ramp in place of the `text-11…text-30` px tokens. Every
+   existing token and all 26 ad-hoc literals map to the nearest step (ties round
+   down); extend upward with Tailwind's names where a larger size is genuinely
+   needed. No raw px, no half-points.
+3. **Selectable chip — dedicated `SelectablePill`.** Mirrors shadcn's
+   `Toggle`/`ToggleGroup` (a real component, not a documented pattern); carries
+   selected state + `accessibilityState.selected`.
+4. **Headers — two components.** `LargeTitle` (large serif screen title, optional
+   `back`/`right`) + `NavHeader` (compact back-bar) — the component-library split
+   (heading vs app-bar). Canonical serif size **28px** (confirm visually in the
+   pilot). Collapses the 4 back-chevrons + 3 large-title forms.
+5. **Semantic-token set — as `global.css` already declares.** Tier-2 set:
+   `foreground{,-muted,-subtle}`, `background`, `surface{,-muted}`,
+   `primary{,-foreground,-soft}`, `accent{,-foreground,-muted}`, `border{,-subtle}`,
+   `destructive`, plus swipe/status roles (`leaf`, `pass-red`, `green`). Migration
+   map: `ink`→`foreground`, `ink-mid`→`foreground-muted`, `ink-dim`→`foreground-subtle`.
+6. **`theme.ts` fate — one authored source (`global.css`), `theme.ts` generated.**
+   Follow shadcn's "CSS variables are the source of truth": `global.css` is the
+   **only file anyone edits**. `constants/theme.ts` stops being hand-authored and
+   becomes a **build artifact generated from `global.css`** — same values, JS form,
+   never hand-edited, so there is no second source to drift (today they already
+   have: `primary` is `#2f6633` in CSS vs `#3F6E48` in `theme.ts`).
+   **Why a JS palette must still exist** (can't be deleted outright): RN has
+   contexts that take a color _value_, not a className, and can't read a CSS var at
+   runtime on native — SVG props / gradient `<Stop>`, Reanimated animated values,
+   third-party color props (`ActivityIndicator`/icons), and **Modals** (per
+   `CLAUDE.md`, CSS vars aren't injected in the Modal native layer). So: prefer
+   classNames everywhere possible; the generated JS palette covers only those
+   genuine escape hatches, and the goal is to **shrink** that surface, not grow it.
+   (A single non-CSS tokens file feeding both was considered and rejected as less
+   shadcn-shaped; reading vars at runtime was rejected — NativeWind's read hook is
+   unstable and fails in Modals / module scope.)
+7. **Folder split — flat `components/ui/` (shadcn).** The shared design-system kit —
+   primitives _and_ composition molecules together — lives flat in `components/ui/`,
+   organized by function, **not** by a composition tier (no `primitives/`/
+   `composition/` sub-split). **Domain / API-aware components** (`AvatarPicker`,
+   `ForwardSheet`, `actions/*`) stay **out** of `ui/` — in the `components/` root or
+   the owning feature folder — so business logic never enters the kit (the §3.9a
+   contract, kept without a folder-per-tier split). Rationale: matches the shadcn
+   direction chosen for tokens (§7.6) and variants (§7.8); Material and Chakra
+   likewise organize by function, not by an atoms/molecules hierarchy. The layered
+   _dependency_ model in §5.1 still holds conceptually — it just isn't mirrored as
+   folders.
+8. **Variant system — shared `variant` + `size` (cva-style).** Every primitive uses
+   `variant` (role) + `size`, matching shadcn. Pill's appearance-named `tone`
+   (`cream/leaf/skin/ink/outline`) is renamed to role-based `variant` values so
+   appearance names never reach a component API (§5.3c). A second `tone` axis is
+   kept only where genuinely distinct.
+9. **Sequencing — pilot vertical slice first** (wingpeople), then broaden layer by
+   layer.
 
 ---
 
